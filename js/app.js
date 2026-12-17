@@ -1,0 +1,340 @@
+/* WebBeam Mapper Pro - 제어 창(마스터) */
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const { clamp } = WB;
+  const STORE = 'webbeam-preset-v1';
+
+  let state = { output: { w: 1920, h: 1080 }, wireframe: true, guides: true, playing: true, slices: [] };
+  const ui = { sel: null, pt: 0, maskEdit: false, soft: 0 };
+  const blobs = new Map(); // sliceId -> File/Blob (이미지/동영상 원본)
+  let outWin = null, connected = false;
+
+  const r = new WB.Renderer($('gl'));
+  const ov = $('ov'), og = ov.getContext('2d');
+
+  /* ---------------- 상태 헬퍼 ---------------- */
+  const cur = () => state.slices.find((s) => s.id === ui.sel) || null;
+  const handles = (s) => (s.mode === 'corner' ? WB.cornerIdx(s) : s.points.map((_, k) => k / 2).filter(Number.isInteger));
+
+  function normalize(o) {
+    const st = { output: o.output && o.output.w > 0 ? o.output : { w: 1920, h: 1080 }, wireframe: o.wireframe !== false, guides: o.guides !== false, playing: o.playing !== false, slices: [] };
+    (o.slices || []).forEach((x, i) => {
+      const s = Object.assign(WB.makeSlice(i + 1), x);
+      s.cols = clamp(Math.round(s.cols) || 4, 2, 8); s.rows = clamp(Math.round(s.rows) || 4, 2, 8);
+      if (!Array.isArray(s.points) || s.points.length !== 2 * (s.cols + 1) * (s.rows + 1) || s.points.some((v) => !isFinite(v))) s.points = WB.defaultPoints(s.cols, s.rows);
+      s.mask = Object.assign({ points: [], feather: 0 }, x.mask);
+      s.media = Object.assign({ type: 'pattern' }, x.media);
+      if (s.media.type === 'image' || s.media.type === 'video') s.media = { type: 'pattern', missing: s.media.name || '' };
+      st.slices.push(s);
+    });
+    return st;
+  }
+  const serialize = () => ({ app: 'webbeam-mapper-pro', version: 2, output: state.output, wireframe: state.wireframe, guides: state.guides, slices: state.slices });
+
+  /* ---------------- 동기화 ---------------- */
+  const link = new WB.Link(onMessage);
+  const sendState = () => link.send({ type: 'STATE', state: { ...state, selected: ui.sel } });
+  const sendMesh = (s) => link.send({ type: 'UPDATE_MESH', sliceId: s.id, vertices: s.points.slice(), mode: s.mode });
+  const sendMedia = (s) => link.send({ type: 'MEDIA', sliceId: s.id, media: s.media, blob: blobs.get(s.id) });
+  const sendSync = () => link.send({ type: 'SYNC', playing: state.playing, times: r.videoTimes() });
+
+  let saveT = 0;
+  const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(serialize())); } catch (e) {} }, 300); };
+  const changed = () => { sendState(); save(); };
+
+  function onMessage(m) {
+    switch (m.type) {
+      case 'HELLO':
+        setConnected(true); sendState(); state.slices.forEach(sendMedia); sendSync(); break;
+      case 'SIZE':
+        setConnected(true);
+        if (m.w > 100 && m.h > 100 && (m.w !== state.output.w || m.h !== state.output.h)) { state.output = { w: m.w, h: m.h }; layout(); changed(); }
+        break;
+      case 'BYE': setConnected(false); break;
+      case 'CMD': doCmd(m.cmd); break;
+    }
+  }
+  function setConnected(v) { connected = v; const p = $('link'); p.className = 'pill ' + (v ? 'on' : 'off'); p.textContent = v ? `출력 창 연결됨 (${state.output.w}×${state.output.h})` : '출력 창 미연결'; }
+  setInterval(() => { if (outWin && outWin.closed) { outWin = null; link.peer = null; setConnected(false); } if (connected && state.playing) sendSync(); }, 1500);
+
+  $('btnOpen').onclick = async () => {
+    if (outWin && !outWin.closed) { outWin.focus(); return; }
+    let feat = 'width=1280,height=720';
+    try { // 확장 디스플레이가 있으면 보조 모니터(프로젝터)에 열기
+      if (window.screen.isExtended && window.getScreenDetails) {
+        const d = await window.getScreenDetails(), sc = d.screens.find((x) => x !== d.currentScreen) || d.currentScreen;
+        feat = `left=${sc.availLeft},top=${sc.availTop},width=${sc.availWidth},height=${sc.availHeight}`;
+      }
+    } catch (e) {}
+    outWin = window.open('output.html', 'webbeam-output', feat);
+    link.peer = outWin;
+  };
+
+  /* ---------------- 명령 / 단축키 ---------------- */
+  function doCmd(c) {
+    const s = cur();
+    if (c === 'wire') state.wireframe = !state.wireframe;
+    else if (c === 'guides') state.guides = !state.guides;
+    else if (c === 'play') { state.playing = !state.playing; r.setPlaying(state.playing); }
+    else if (c === 'mode' && s) setMode(s, s.mode === 'corner' ? 'mesh' : 'corner');
+    refresh(); changed();
+  }
+  function setMode(s, mode) {
+    if (s.mode === mode) return;
+    s.mode = mode;
+    if (mode === 'corner') { WB.applyCornerGrid(s); if (!handles(s).includes(ui.pt)) ui.pt = 0; }
+  }
+  $('btnWire').onclick = () => doCmd('wire'); $('btnGuides').onclick = () => doCmd('guides'); $('btnPlay').onclick = () => doCmd('play');
+
+  function nudge(dx, dy) {
+    const s = cur(); if (!s) return;
+    const orig = s.points.slice();
+    movePoint(s, ui.pt, dx / state.output.w, dy / state.output.h, orig);
+    sendMesh(s); save();
+  }
+  window.addEventListener('keydown', (e) => {
+    const t = e.target, tag = t.tagName;
+    if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !['checkbox', 'button'].includes(t.type))) return;
+    if (tag === 'BUTTON') t.blur();
+    const k = e.key, K = k.toLowerCase(), step = e.shiftKey ? 10 : 1, s = cur();
+    if (K === 'w') doCmd('wire'); else if (K === 'g') doCmd('guides'); else if (K === 'm') doCmd('mode');
+    else if (k === ' ') { e.preventDefault(); doCmd('play'); }
+    else if (k === 'ArrowLeft') { e.preventDefault(); nudge(-step, 0); }
+    else if (k === 'ArrowRight') { e.preventDefault(); nudge(step, 0); }
+    else if (k === 'ArrowUp') { e.preventDefault(); nudge(0, -step); }
+    else if (k === 'ArrowDown') { e.preventDefault(); nudge(0, step); }
+    else if ((k === '[' || k === ']') && s) {
+      const hs = handles(s), i = hs.indexOf(ui.pt); ui.pt = hs[(i + (k === ']' ? 1 : -1) + hs.length) % hs.length];
+    }
+  });
+
+  /* ---------------- 점 이동 ---------------- */
+  function movePoint(s, idx, dx, dy, orig) {
+    const P = s.points;
+    if (s.mode === 'corner') {
+      P[2 * idx] = orig[2 * idx] + dx; P[2 * idx + 1] = orig[2 * idx + 1] + dy; WB.applyCornerGrid(s); return;
+    }
+    const W = s.cols + 1, si = idx % W, sj = Math.floor(idx / W), R = ui.soft;
+    for (let k = 0; k < P.length / 2; k++) {
+      let w = 0;
+      if (k === idx) w = 1;
+      else if (R > 0) { const d = Math.hypot((k % W) - si, Math.floor(k / W) - sj); if (d < R) w = 0.5 + 0.5 * Math.cos(Math.PI * d / R); }
+      if (w) { P[2 * k] = orig[2 * k] + dx * w; P[2 * k + 1] = orig[2 * k + 1] + dy * w; }
+    }
+  }
+
+  /* ---------------- 포인터 인터랙션 ---------------- */
+  let drag = null;
+  const pos = (e) => { const b = ov.getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height, b]; };
+  function hit(list, nx, ny, b, rad) { // list: [[x,y],...] -> 가장 가까운 인덱스
+    let best = -1, bd = rad;
+    list.forEach((p, i) => { const d = Math.hypot((p[0] - nx) * b.width, (p[1] - ny) * b.height); if (d < bd) { bd = d; best = i; } });
+    return best;
+  }
+  ov.addEventListener('contextmenu', (e) => e.preventDefault());
+  ov.addEventListener('pointerdown', (e) => {
+    const s = cur(); if (!s) return;
+    const [nx, ny, b] = pos(e);
+    if (ui.maskEdit) {
+      const mk = s.mask.points, h = hit(mk, nx, ny, b, 12);
+      if (e.button === 2) { if (h >= 0) { mk.splice(h, 1); changed(); } return; }
+      let i = h;
+      if (i < 0) { mk.push([nx, ny]); i = mk.length - 1; changed(); }
+      drag = { kind: 'mask', i }; ov.setPointerCapture(e.pointerId); return;
+    }
+    const hs = handles(s), h = hit(hs.map((k) => [s.points[2 * k], s.points[2 * k + 1]]), nx, ny, b, 14);
+    if (h >= 0) {
+      ui.pt = hs[h];
+      drag = { kind: 'pt', sx: nx, sy: ny, orig: s.points.slice() };
+      ov.setPointerCapture(e.pointerId);
+    }
+  });
+  ov.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const s = cur(); if (!s) return;
+    const [nx, ny] = pos(e);
+    if (drag.kind === 'mask') { s.mask.points[drag.i] = [nx, ny]; sendState(); }
+    else { movePoint(s, ui.pt, nx - drag.sx, ny - drag.sy, drag.orig); sendMesh(s); }
+  });
+  const endDrag = () => { if (drag) { drag = null; save(); sendState(); } };
+  ov.addEventListener('pointerup', endDrag); ov.addEventListener('pointercancel', endDrag);
+  ov.addEventListener('dblclick', (e) => {
+    const s = cur(); if (!s || !ui.maskEdit) return;
+    const [nx, ny, b] = pos(e), h = hit(s.mask.points, nx, ny, b, 12);
+    if (h >= 0) { s.mask.points.splice(h, 1); changed(); }
+  });
+
+  /* ---------------- 레이어 / 패널 ---------------- */
+  function addSlice() {
+    const s = WB.makeSlice(state.slices.length + 1);
+    state.slices.push(s); ui.sel = s.id; ui.pt = 0; r.setMedia(s.id, s.media);
+    refresh(); sendMedia(s); changed();
+  }
+  $('btnAdd').onclick = addSlice;
+  $('btnDel').onclick = () => {
+    const s = cur(); if (!s) return;
+    state.slices = state.slices.filter((x) => x !== s); blobs.delete(s.id);
+    r.state = state; ui.sel = state.slices.length ? state.slices[state.slices.length - 1].id : null;
+    if (!ui.sel) return addSlice();
+    refresh(); changed();
+  };
+  const move = (d) => {
+    const i = state.slices.findIndex((x) => x.id === ui.sel), j = i + d;
+    if (i < 0 || j < 0 || j >= state.slices.length) return;
+    [state.slices[i], state.slices[j]] = [state.slices[j], state.slices[i]]; refresh(); changed();
+  };
+  $('btnUp').onclick = () => move(1); $('btnDown').onclick = () => move(-1);
+
+  function renderLayers() {
+    const ul = $('layers'); ul.innerHTML = '';
+    [...state.slices].reverse().forEach((s) => {
+      const li = document.createElement('li');
+      li.className = (s.id === ui.sel ? 'sel ' : '') + (s.visible ? '' : 'hid');
+      li.innerHTML = `<button class="eye">${s.visible ? '👁' : '🚫'}</button><span class="nm"></span><small>${s.mode === 'corner' ? 'PIN' : s.cols + '×' + s.rows}</small>`;
+      li.querySelector('.nm').textContent = s.name;
+      li.querySelector('.eye').onclick = (e) => { e.stopPropagation(); s.visible = !s.visible; refresh(); changed(); };
+      li.onclick = () => { ui.sel = s.id; ui.pt = 0; refresh(); sendState(); };
+      ul.appendChild(li);
+    });
+  }
+
+  const bind = (id, outId, key, fmt, apply) => {
+    $(id).addEventListener('input', (e) => {
+      const s = cur(); if (!s) return;
+      const v = parseFloat(e.target.value); apply ? apply(s, v) : (s[key] = v);
+      if (outId) $(outId).textContent = fmt(v); changed();
+    });
+  };
+  bind('pOpacity', 'oOpacity', 'opacity', (v) => Math.round(v * 100) + '%');
+  bind('pBright', 'oBright', 'brightness', (v) => v.toFixed(2));
+  bind('pContrast', 'oContrast', 'contrast', (v) => v.toFixed(2));
+  bind('pFeather', 'oFeather', null, (v) => v + 'px', (s, v) => (s.mask.feather = v));
+  $('pSoft').addEventListener('input', (e) => { ui.soft = parseFloat(e.target.value); $('oSoft').textContent = ui.soft || '끔'; });
+  const regrid = () => { const s = cur(); if (!s) return; WB.resizeGrid(s, +$('pCols').value, +$('pRows').value); ui.pt = 0; refresh(); changed(); };
+  $('pCols').addEventListener('input', regrid); $('pRows').addEventListener('input', regrid);
+  $('pSmooth').onchange = (e) => { const s = cur(); if (s) { s.smooth = e.target.checked; changed(); } };
+  $('pVisible').onchange = (e) => { const s = cur(); if (s) { s.visible = e.target.checked; refresh(); changed(); } };
+  $('pName').addEventListener('input', (e) => { const s = cur(); if (s) { s.name = e.target.value; renderLayers(); save(); } });
+  document.querySelectorAll('#pMode button').forEach((b) => (b.onclick = () => { const s = cur(); if (s) { setMode(s, b.dataset.mode); refresh(); changed(); } }));
+
+  /* 미디어 */
+  function applyMedia(s, media, blob) {
+    s.media = media; blob ? blobs.set(s.id, blob) : blobs.delete(s.id);
+    r.setMedia(s.id, media, blob); sendMedia(s); changed(); refresh();
+  }
+  $('mType').onchange = (e) => {
+    const s = cur(); if (!s) return; const t = e.target.value;
+    if (t === 'pattern') applyMedia(s, { type: 'pattern' });
+    else if (t === 'color') applyMedia(s, { type: 'color', color: $('mColorIn').value });
+    else if (t === 'text') applyMedia(s, { type: 'text', text: $('mTextIn').value, color: $('mFg').value, bg: $('mBg').value });
+    else { $('mFileIn').accept = t === 'image' ? 'image/*' : 'video/*'; $('mFileIn').value = ''; showMediaSub(t); $('mFileIn').click(); }
+  };
+  $('mColorIn').addEventListener('input', (e) => { const s = cur(); if (s && s.media.type === 'color') applyMedia(s, { type: 'color', color: e.target.value }); });
+  $('mTextApply').onclick = () => { const s = cur(); if (s) applyMedia(s, { type: 'text', text: $('mTextIn').value, color: $('mFg').value, bg: $('mBg').value }); };
+  $('mFileIn').onchange = (e) => {
+    const s = cur(), f = e.target.files[0]; if (!s || !f) return;
+    applyMedia(s, { type: $('mType').value, name: f.name }, f);
+  };
+  function showMediaSub(t) {
+    $('mColor').style.display = t === 'color' ? 'block' : 'none';
+    $('mText').style.display = t === 'text' ? 'block' : 'none';
+    $('mFile').style.display = t === 'image' || t === 'video' ? 'block' : 'none';
+  }
+
+  /* 마스크 */
+  $('btnMask').onclick = () => { ui.maskEdit = !ui.maskEdit; refresh(); };
+  $('btnMaskClear').onclick = () => { const s = cur(); if (s) { s.mask.points = []; changed(); } };
+
+  function refresh() {
+    renderLayers();
+    $('btnWire').classList.toggle('on', state.wireframe); $('btnGuides').classList.toggle('on', state.guides);
+    $('btnPlay').textContent = (state.playing ? '⏸ 정지' : '▶ 재생') + ' (Space)';
+    $('btnMask').classList.toggle('on', ui.maskEdit); $('btnMask').textContent = ui.maskEdit ? '마스크 편집 중…' : '마스크 편집';
+    ov.style.cursor = ui.maskEdit ? 'cell' : 'crosshair';
+    const s = cur(); if (!s) return;
+    $('pName').value = s.name; $('pVisible').checked = s.visible;
+    document.querySelectorAll('#pMode button').forEach((b) => b.classList.toggle('on', b.dataset.mode === s.mode));
+    $('pCols').value = s.cols; $('pRows').value = s.rows; $('oCols').textContent = s.cols; $('oRows').textContent = s.rows;
+    $('pSmooth').checked = s.smooth; $('pSoft').value = ui.soft; $('oSoft').textContent = ui.soft || '끔';
+    $('pSoft').disabled = s.mode === 'corner'; $('pSmooth').disabled = s.mode === 'corner';
+    $('pOpacity').value = s.opacity; $('oOpacity').textContent = Math.round(s.opacity * 100) + '%';
+    $('pBright').value = s.brightness; $('oBright').textContent = s.brightness.toFixed(2);
+    $('pContrast').value = s.contrast; $('oContrast').textContent = s.contrast.toFixed(2);
+    $('pFeather').value = s.mask.feather; $('oFeather').textContent = s.mask.feather + 'px';
+    const m = s.media; $('mType').value = m.type; showMediaSub(m.type);
+    $('mName').textContent = m.name ? '현재 파일: ' + m.name : m.missing ? `⚠ "${m.missing}" 파일을 다시 선택해야 합니다 (JSON 에는 영상/이미지 원본이 저장되지 않음)` : '';
+    if (m.type === 'color') $('mColorIn').value = m.color || '#ffffff';
+    if (m.type === 'text') { $('mTextIn').value = m.text || ''; $('mFg').value = m.color || '#ffffff'; $('mBg').value = m.bg || '#000000'; }
+  }
+
+  /* ---------------- 저장 / 불러오기 ---------------- */
+  $('btnSave').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(serialize(), null, 1)], { type: 'application/json' }));
+    a.download = 'webbeam-preset-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('btnLoad').onclick = () => $('fileJson').click();
+  $('fileJson').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return; e.target.value = '';
+    try { const o = JSON.parse(await f.text()); if (!Array.isArray(o.slices)) throw 0; o.output = state.output; applyState(normalize(o)); }
+    catch (err) { alert('올바른 WebBeam 프리셋 JSON 이 아닙니다.'); }
+  };
+  $('btnReset').onclick = () => { if (confirm('모든 슬라이스와 설정을 초기화할까요?')) applyState(normalize({ output: state.output, slices: [] })); };
+
+  function applyState(st) {
+    state = st; r.state = state; blobs.clear();
+    if (!state.slices.length) state.slices.push(WB.makeSlice(1));
+    state.slices.forEach((s) => r.setMedia(s.id, s.media));
+    ui.sel = state.slices[state.slices.length - 1].id; ui.pt = 0; ui.maskEdit = false;
+    r.setPlaying(state.playing); layout(); refresh(); sendState(); state.slices.forEach(sendMedia); save();
+  }
+
+  /* ---------------- 화면 배치 / 오버레이 렌더 ---------------- */
+  function layout() {
+    const a = $('stageArea').getBoundingClientRect(), ar = state.output.w / state.output.h;
+    let w = a.width - 24, h = w / ar;
+    if (h > a.height - 24) { h = a.height - 24; w = h * ar; }
+    $('stage').style.width = Math.max(50, w) + 'px'; $('stage').style.height = Math.max(50, h) + 'px';
+    if (connected) setConnected(true);
+  }
+  window.addEventListener('resize', layout);
+
+  function drawOverlay() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = ov.clientWidth, h = ov.clientHeight;
+    if (ov.width !== Math.round(w * dpr) || ov.height !== Math.round(h * dpr)) { ov.width = Math.round(w * dpr); ov.height = Math.round(h * dpr); }
+    og.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const s = cur();
+    WB.drawGuides(og, w, h, state.wireframe ? state : { slices: s ? [s] : [] }, { crosshair: true, wireframe: true, numbers: state.wireframe, selected: ui.sel });
+    if (s) {
+      const mk = s.mask.points;
+      if (mk.length) {
+        og.strokeStyle = ui.maskEdit ? '#ff9f1c' : 'rgba(255,159,28,.45)'; og.lineWidth = 1.5; og.beginPath();
+        mk.forEach((p, i) => (i ? og.lineTo(p[0] * w, p[1] * h) : og.moveTo(p[0] * w, p[1] * h))); if (mk.length > 2) og.closePath(); og.stroke();
+        if (ui.maskEdit) { og.fillStyle = '#ff9f1c'; mk.forEach((p) => { og.beginPath(); og.arc(p[0] * w, p[1] * h, 5, 0, 7); og.fill(); }); }
+      }
+      if (!ui.maskEdit) handles(s).forEach((k) => {
+        const x = s.points[2 * k] * w, y = s.points[2 * k + 1] * h, on = k === ui.pt;
+        og.beginPath(); og.arc(x, y, on ? 7 : 5, 0, 7);
+        og.fillStyle = on ? '#ffe14d' : 'rgba(255,255,255,.15)'; og.fill();
+        og.strokeStyle = on ? '#fff' : '#4cc9f0'; og.lineWidth = 2; og.stroke();
+      });
+      const k = ui.pt, W = s.cols + 1;
+      $('status').textContent = ui.maskEdit
+        ? `마스크 편집 — 점 ${mk.length}개 (3개 이상이면 적용)`
+        : `${s.name} · 점 #${k} (열 ${k % W}, 행 ${Math.floor(k / W)}) = (${(s.points[2 * k] * state.output.w).toFixed(1)}, ${(s.points[2 * k + 1] * state.output.h).toFixed(1)}) px · 출력 ${state.output.w}×${state.output.h}`;
+    }
+    requestAnimationFrame(drawOverlay);
+  }
+
+  /* ---------------- 시작 ---------------- */
+  let init = null;
+  try { init = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) {}
+  state = normalize(init && Array.isArray(init.slices) ? init : { slices: [] });
+  if (!state.slices.length) state.slices.push(WB.makeSlice(1));
+  r.state = state; state.slices.forEach((s) => r.setMedia(s.id, s.media));
+  ui.sel = state.slices[state.slices.length - 1].id;
+  r.setPlaying(state.playing);
+  layout(); refresh(); drawOverlay(); sendState();
+  window.addEventListener('beforeunload', () => { try { localStorage.setItem(STORE, JSON.stringify(serialize())); } catch (e) {} });
+})();

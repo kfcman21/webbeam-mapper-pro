@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebBeam Mapper Pro</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>WebBeam <span>Mapper Pro</span></h1>
+  <button id="btnOpen" class="primary">출력 창 열기</button>
+  <span id="link" class="pill off">출력 창 미연결</span>
+  <span class="sep"></span>
+  <button id="btnPlay">⏸ 재생/정지 <kbd>Space</kbd></button>
+  <button id="btnWire">와이어프레임 <kbd>W</kbd></button>
+  <button id="btnGuides">가이드 <kbd>G</kbd></button>
+  <span class="sep"></span>
+  <button id="btnSave">JSON 저장</button>
+  <button id="btnLoad">JSON 불러오기</button>
+  <input type="file" id="fileJson" accept=".json,application/json" hidden>
+  <button id="btnReset" class="danger">전체 초기화</button>
+</header>
+
+<main>
+  <aside id="left">
+    <div class="ph"><b>레이어 (Slice)</b><button id="btnAdd">＋ 추가</button></div>
+    <ul id="layers"></ul>
+    <div class="row gap">
+      <button id="btnUp" title="위로 (앞으로)">▲</button>
+      <button id="btnDown" title="아래로 (뒤로)">▼</button>
+      <button id="btnDel" class="danger">삭제</button>
+    </div>
+    <p class="hint">목록 위쪽 레이어가 화면 앞쪽(Z-index 높음)에 그려집니다.</p>
+  </aside>
+
+  <section id="center">
+    <div id="stageArea">
+      <div id="stage"><canvas id="gl"></canvas><canvas id="ov"></canvas></div>
+    </div>
+    <div id="status"></div>
+  </section>
+
+  <aside id="right">
+    <div class="sec">
+      <h3>슬라이스</h3>
+      <label>이름 <input id="pName" type="text"></label>
+      <div class="seg" id="pMode">
+        <button data-mode="corner">Corner Pin (평면)</button>
+        <button data-mode="mesh">Mesh Warp (곡면)</button>
+      </div>
+      <div class="hint">M 키로 전환. Corner Pin → Mesh 전환 시 현재 형태가 유지되고, Mesh → Corner Pin 전환 시 4개 모서리 기준으로 평탄화됩니다.</div>
+    </div>
+
+    <div class="sec">
+      <h3>격자 (Grid)</h3>
+      <label>가로 분할 <output id="oCols"></output><input id="pCols" type="range" min="2" max="8" step="1"></label>
+      <label>세로 분할 <output id="oRows"></output><input id="pRows" type="range" min="2" max="8" step="1"></label>
+      <label class="chk"><input id="pSmooth" type="checkbox"> 부드러운 곡선 보간 (Catmull-Rom)</label>
+      <label>소프트 선택 반경 <output id="oSoft"></output><input id="pSoft" type="range" min="0" max="4" step="0.5"></label>
+      <div class="hint">소프트 선택: 한 점을 움직이면 주변 격자점이 함께 따라옵니다 (0 = 끔).</div>
+      <div id="ptInfo" class="hint"></div>
+    </div>
+
+    <div class="sec">
+      <h3>표시</h3>
+      <label class="chk"><input id="pVisible" type="checkbox"> 보이기</label>
+      <label>투명도 <output id="oOpacity"></output><input id="pOpacity" type="range" min="0" max="1" step="0.01"></label>
+      <label>밝기 <output id="oBright"></output><input id="pBright" type="range" min="-1" max="1" step="0.01"></label>
+      <label>대비 <output id="oContrast"></output><input id="pContrast" type="range" min="0" max="2" step="0.01"></label>
+    </div>
+
+    <div class="sec">
+      <h3>미디어</h3>
+      <select id="mType">
+        <option value="pattern">테스트 패턴</option>
+        <option value="color">단색</option>
+        <option value="text">텍스트 / 배너</option>
+        <option value="image">이미지 (png, jpg)</option>
+        <option value="video">동영상 (mp4, webm)</option>
+      </select>
+      <div id="mColor" class="sub"><label>색상 <input id="mColorIn" type="color" value="#ffffff"></label></div>
+      <div id="mText" class="sub">
+        <textarea id="mTextIn" rows="3" placeholder="표시할 문구 (줄바꿈 가능)"></textarea>
+        <div class="row gap"><label>글자색 <input id="mFg" type="color" value="#ffffff"></label><label>배경색 <input id="mBg" type="color" value="#000000"></label></div>
+        <button id="mTextApply">텍스트 적용</button>
+      </div>
+      <div id="mFile" class="sub"><input id="mFileIn" type="file"><div id="mName" class="hint"></div></div>
+    </div>
+
+    <div class="sec">
+      <h3>다각형 블랙 마스크</h3>
+      <div class="row gap">
+        <button id="btnMask">마스크 편집</button>
+        <button id="btnMaskClear">지우기</button>
+      </div>
+      <label>가장자리 페더링 <output id="oFeather"></output><input id="pFeather" type="range" min="0" max="200" step="1"></label>
+      <div class="hint">편집 중: 클릭 = 점 추가 · 드래그 = 이동 · 더블클릭/우클릭 = 점 삭제. 다각형 바깥은 완전한 검정으로 가려집니다 (점 3개 이상).</div>
+    </div>
+
+    <div class="sec">
+      <h3>단축키</h3>
+      <div class="hint">
+        <kbd>W</kbd> 와이어프레임 · <kbd>G</kbd> 가이드 숨김 · <kbd>M</kbd> 모드 전환 · <kbd>Space</kbd> 재생/정지<br>
+        <kbd>←↑↓→</kbd> 선택 점 1px (<kbd>Shift</kbd> 10px) · <kbd>[</kbd> <kbd>]</kbd> 이전/다음 점<br>
+        출력 창: 더블클릭 / <kbd>F</kbd> 전체화면
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
