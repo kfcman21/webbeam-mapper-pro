@@ -64,7 +64,7 @@
   $('btnOpen').onclick = () => {
     // 이미 열려 있으면 앞으로 가져온다. 브라우저가 focus() 를 무시해 안 보일 수 있으므로 5초 안에 다시 누르면 닫고 새로 연다.
     if (outWin && !outWin.closed) {
-      if (Date.now() - (openTap || 0) > 5000) { openTap = Date.now(); try { outWin.focus(); } catch (e) {} flash('출력 창이 이미 열려 있습니다. 화면에 안 보이면 출력 창 열기를 한 번 더 누르세요 (새로 엽니다).'); return; }
+      if (Date.now() - (openTap || 0) > 5000) { openTap = Date.now(); try { outWin.focus(); } catch (e) {} flash('출력 창이 이미 열려 있습니다. 브라우저가 팝업을 탭으로 열었다면 탭 목록의 "WebBeam Output" 탭을 누르고, 탭을 바깥으로 끌어내 따로 창을 만든 뒤 프로젝터 화면으로 옮기세요. 그래도 없으면 한 번 더 누르세요 (새로 엽니다).', 7000); return; }
       openTap = 0; try { outWin.close(); } catch (e) {} outWin = null; link.peer = null;
     }
     // 클릭 직후 동기적으로 먼저 연다 (await 뒤에 열면 팝업 차단/권한창 대기로 안 열릴 수 있음)
@@ -284,7 +284,7 @@
   $('mTextApply').onclick = () => { const s = cur(); if (s) applyMedia(s, { type: 'text', text: $('mTextIn').value, color: $('mFg').value, bg: $('mBg').value }); };
   const fileKind0 = (f) => (f.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogv)$/i.test(f.name) ? 'video' : f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i.test(f.name) ? 'image' : null);
   const fileKind = (f) => (/\.(glb|gltf)$/i.test(f.name) || /gltf/.test(f.type) ? 'model' : fileKind0(f));
-  function flash(msg) { ui.flash = { msg, until: performance.now() + 4000 }; }
+  function flash(msg, ms) { ui.flash = { msg, until: performance.now() + (ms || 4000) }; }
   function handleFiles(files) {
     const list = [...files].filter(fileKind);
     if (!list.length) return flash('지원하지 않는 파일입니다. 이미지(png, jpg, gif, webp), 동영상(mp4, webm) 또는 3D 모델(glb)을 선택하세요.');
