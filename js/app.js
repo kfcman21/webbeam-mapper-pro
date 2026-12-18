@@ -25,7 +25,7 @@
       s.mask = Object.assign({ points: [], feather: 0 }, x.mask);
       s.media = Object.assign({ type: 'pattern' }, x.media);
       s.blend = Object.assign(WB.defaultBlend(), x.blend); s.crop = Object.assign({ x0: 0, y0: 0, x1: 1, y1: 1 }, x.crop);
-      if (!keepMedia && !s.media.ref && (s.media.type === 'image' || s.media.type === 'video')) s.media = { type: 'pattern', missing: s.media.name || '' };
+      if (!keepMedia && !s.media.ref && (s.media.type === 'image' || s.media.type === 'video' || (s.media.type === 'model' && !s.media.url))) s.media = { type: 'pattern', missing: s.media.name || '' };
       st.slices.push(s);
     });
     return st;
@@ -271,19 +271,22 @@
     else if (t === 'color') applyMedia(s, { type: 'color', color: $('mColorIn').value });
     else if (t === 'text') applyMedia(s, { type: 'text', text: $('mTextIn').value, color: $('mFg').value, bg: $('mBg').value });
     else if (t === 'art') applyMedia(s, artFromUI());
+    else if (t === 'model') applyModel(s);
     else { $('mFileIn').value = ''; $('mFileIn').click(); refresh(); }
   };
   $('mPick').onclick = () => { $('mFileIn').value = ''; $('mFileIn').click(); };
   $('mColorIn').addEventListener('input', (e) => { const s = cur(); if (s && s.media.type === 'color') applyMedia(s, { type: 'color', color: e.target.value }); });
   $('mTextApply').onclick = () => { const s = cur(); if (s) applyMedia(s, { type: 'text', text: $('mTextIn').value, color: $('mFg').value, bg: $('mBg').value }); };
-  const fileKind = (f) => (f.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogv)$/i.test(f.name) ? 'video' : f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i.test(f.name) ? 'image' : null);
+  const fileKind0 = (f) => (f.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogv)$/i.test(f.name) ? 'video' : f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i.test(f.name) ? 'image' : null);
+  const fileKind = (f) => (/\.(glb|gltf)$/i.test(f.name) || /gltf/.test(f.type) ? 'model' : fileKind0(f));
   function flash(msg) { ui.flash = { msg, until: performance.now() + 4000 }; }
   function handleFiles(files) {
     const list = [...files].filter(fileKind);
-    if (!list.length) return flash('지원하지 않는 파일입니다. 이미지(png, jpg, gif, webp) 또는 동영상(mp4, webm)을 선택하세요.');
+    if (!list.length) return flash('지원하지 않는 파일입니다. 이미지(png, jpg, gif, webp), 동영상(mp4, webm) 또는 3D 모델(glb)을 선택하세요.');
     list.forEach((f, i) => {
       if (i > 0 || !cur()) addSlice();
-      applyMedia(cur(), { type: fileKind(f), name: f.name }, f);
+      const kd = fileKind(f);
+      applyMedia(cur(), kd === 'model' ? { type: 'model', name: f.name, view: $('mModelView').value, spin: +$('mModelSpin').value, label: $('mModelLabel').value } : { type: kd, name: f.name }, f);
     });
     flash(`${list.length}개 파일을 적용했습니다.`);
   }
@@ -294,9 +297,28 @@
   stage.addEventListener('drop', (e) => handleFiles(e.dataTransfer.files));
   function showMediaSub(t) {
     $('mArt').style.display = t === 'art' ? 'block' : 'none';
+    $('mModel').style.display = t === 'model' ? 'block' : 'none';
     $('mColor').style.display = t === 'color' ? 'block' : 'none';
     $('mText').style.display = t === 'text' ? 'block' : 'none';
   }
+
+  /* 3D 모델 (Tripo GLB) */
+  $('mModelLib').innerHTML = '<option value="file">📁 내 GLB 파일 (Tripo에서 내보낸 파일)</option>' + WBModel.LIBRARY.map(([v, l]) => '<option value="' + v + '">Tripo 예시: ' + l + '</option>').join('');
+  function modelFromUI(s) {
+    const lib = $('mModelLib').value, o = { type: 'model', view: $('mModelView').value, spin: +$('mModelSpin').value, label: $('mModelLabel').value };
+    if (lib !== 'file') return Object.assign(o, { lib, url: 'models/' + lib + '.glb', name: lib + '.glb' });
+    if (s && s.media.type === 'model' && !s.media.url && blobs.get(s.id)) return Object.assign(o, { name: s.media.name });
+    return null; // 파일을 새로 골라야 함
+  }
+  function applyModel(s) {
+    const o = modelFromUI(s);
+    if (!o) { $('mFileIn').value = ''; $('mFileIn').click(); refresh(); return; }
+    applyMedia(s, o, o.url ? null : blobs.get(s.id));
+  }
+  $('mModelApply').onclick = () => { const s = cur(); if (s) applyModel(s); };
+  ['mModelLib', 'mModelView'].forEach((id) => ($(id).onchange = () => { const s = cur(); if (s && s.media.type === 'model' && (id !== 'mModelLib' || $('mModelLib').value !== 'file')) applyModel(s); }));
+  $('mModelSpin').addEventListener('input', (e) => ($('oModelSpin').textContent = (+e.target.value).toFixed(2)));
+  $('mModelSpin').addEventListener('change', () => { const s = cur(); if (s && s.media.type === 'model') applyModel(s); });
 
   /* 작품 (생성 아트) */
   $('mArtPreset').innerHTML = WBArt.PRESETS.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('');
@@ -318,6 +340,11 @@
     if (kind === 'stars') { // 교실 모서리(안쪽으로 접힌 두 벽): 모서리 선이 멀어서 짧아 보임
       return [['별자리 왼쪽 벽', 'cl', [[0.1, 0.08], [0.5, 0.16], [0.5, 0.84], [0.1, 0.92]], 'stars'], ['별자리 오른쪽 벽', 'cr', [[0.5, 0.16], [0.9, 0.08], [0.9, 0.92], [0.5, 0.84]], 'stars']];
     }
+    if (kind === 'tripo' || kind === 'holo') {
+      if (kind === 'tripo') return [['Tripo 3D 전시: 북극곰', 'flat', [[0.08, 0.1], [0.92, 0.1], [0.92, 0.9], [0.08, 0.9]], { type: 'model', lib: 'polar-bear', url: 'models/polar-bear.glb', name: 'polar-bear.glb', view: 'stage', spin: 0.35, label: '북극곰 · 녹아내리는 북극의 얼음 위에서' }]];
+      const hw = (0.42 * H) / W;
+      return [['홀로그램 피라미드: 황제펭귄', 'flat', [[0.5 - hw, 0.08], [0.5 + hw, 0.08], [0.5 + hw, 0.92], [0.5 - hw, 0.92]], { type: 'model', lib: 'penguin', url: 'models/penguin.glb', name: 'penguin.glb', view: 'holo', spin: 0.5, label: '' }]];
+    }
     const WALL = { tree: '사계절 나무 (벽)', ocean: '바다 속 빛 (벽)', cheom: '첨성대 (벽)', hunmin: '훈민정음 (벽)', celadon: '고려청자 상감 (벽)', bell: '성덕대왕신종 (벽)' };
     if (WALL[kind]) {
       const fr = [[0.08, 0.1], [0.92, 0.1], [0.92, 0.9], [0.08, 0.9]];
@@ -337,6 +364,8 @@
     cheom: '역사 작품 "첨성대"를 만들었습니다 (40초 반복). 벽이나 스크린의 네 모서리에 맞추세요.',
     hunmin: '역사 작품 "훈민정음"을 만들었습니다 (48초 반복). 벽이나 스크린의 네 모서리에 맞추세요.',
     celadon: '역사 작품 "고려청자 상감"을 만들었습니다 (40초 반복). 벽이나 스크린의 네 모서리에 맞추세요.',
+    tripo: 'Tripo 3D 모델 "북극곰" 전시를 만들었습니다. 미디어 → 3D 모델에서 다른 모델이나 내 GLB 파일로 바꿀 수 있습니다.',
+    holo: '홀로그램 피라미드(4방향) 화면을 만들었습니다. 가운데 네모 표시에 피라미드 꼭지를 놓으세요.',
     bell: '역사 작품 "성덕대왕신종"을 만들었습니다 (36초 반복). 벽이나 스크린의 네 모서리에 맞추세요.',
   };
   function loadDemo(kind) {
@@ -347,7 +376,7 @@
       s.name = name; s.mode = 'corner';
       WB.cornerIdx(s).forEach((k, i) => { s.points[2 * k] = cs[i][0]; s.points[2 * k + 1] = cs[i][1]; });
       WB.applyCornerGrid(s);
-      s.media = { type: 'art', preset, face, title };
+      s.media = typeof preset === 'object' ? preset : { type: 'art', preset, face, title };
       state.slices.push(s); r.setMedia(s.id, s.media); made.push(s);
     });
     state.artEpoch = Date.now() / 1000; state.test = false; state.playing = true; r.setPlaying(true);
@@ -366,7 +395,7 @@
   const idbGet = async (k) => { try { const d = await idb(); return await new Promise((r) => { const q = d.transaction('media').objectStore('media').get(k); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); } catch (e) { return null; } };
   async function restoreMedia() {
     for (const s of state.slices) {
-      if (s.media.ref || (s.media.type !== 'image' && s.media.type !== 'video')) continue;
+      if (s.media.ref || !(s.media.type === 'image' || s.media.type === 'video' || (s.media.type === 'model' && !s.media.url))) continue;
       const b = await idbGet(s.id);
       if (b) { blobs.set(s.id, b); r.setMedia(s.id, s.media, b); sendMedia(s); }
       else { s.media = { type: 'pattern', missing: s.media.name || '' }; r.setMedia(s.id, s.media); sendMedia(s); }
@@ -401,6 +430,7 @@
     const m = s.media; $('mType').value = m.type; showMediaSub(m.type);
     $('mName').textContent = m.name ? '현재 파일: ' + m.name : m.missing ? `⚠ "${m.missing}" 파일을 다시 선택해야 합니다 (JSON 에는 영상/이미지 원본이 저장되지 않음)` : '';
     if (m.type === 'color') $('mColorIn').value = m.color || '#ffffff';
+    if (m.type === 'model') { $('mModelLib').value = m.lib || 'file'; $('mModelView').value = m.view || 'stage'; $('mModelSpin').value = m.spin != null ? m.spin : 0.4; $('oModelSpin').textContent = (+$('mModelSpin').value).toFixed(2); $('mModelLabel').value = m.label || ''; }
     if (m.type === 'art') { $('mArtPreset').value = m.preset || 'cube'; $('mArtFace').value = m.face || 'flat'; $('mArtTitle').value = m.title != null ? m.title : WBArt.DEFAULT_TITLE; artTitleRow(); }
     if (m.type === 'text') { $('mTextIn').value = m.text || ''; $('mFg').value = m.color || '#ffffff'; $('mBg').value = m.bg || '#000000'; }
   }
