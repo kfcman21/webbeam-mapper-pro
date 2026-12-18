@@ -60,8 +60,13 @@
   function setConnected(v) { connected = v; const p = $('link'); p.className = 'pill ' + (v ? 'on' : 'off'); p.textContent = v ? `출력 창 연결됨 (${state.output.w}×${state.output.h})` : '출력 창 미연결'; }
   setInterval(() => { if (outWin && outWin.closed) { outWin = null; link.peer = null; setConnected(false); } if (connected && state.playing) sendSync(); }, 1500);
 
+  let openTap = 0;
   $('btnOpen').onclick = () => {
-    if (outWin && !outWin.closed) { outWin.focus(); return; }
+    // 이미 열려 있으면 앞으로 가져온다. 브라우저가 focus() 를 무시해 안 보일 수 있으므로 5초 안에 다시 누르면 닫고 새로 연다.
+    if (outWin && !outWin.closed) {
+      if (Date.now() - (openTap || 0) > 5000) { openTap = Date.now(); try { outWin.focus(); } catch (e) {} flash('출력 창이 이미 열려 있습니다. 화면에 안 보이면 출력 창 열기를 한 번 더 누르세요 (새로 엽니다).'); return; }
+      openTap = 0; try { outWin.close(); } catch (e) {} outWin = null; link.peer = null;
+    }
     // 클릭 직후 동기적으로 먼저 연다 (await 뒤에 열면 팝업 차단/권한창 대기로 안 열릴 수 있음)
     outWin = window.open('output.html', 'webbeam-output', 'popup,width=1280,height=720');
     link.peer = outWin;
