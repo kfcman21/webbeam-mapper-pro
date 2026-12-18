@@ -23,7 +23,7 @@
   <span class="sep"></span>
   <button id="btnPlay">⏸ 재생/정지 <kbd>Space</kbd></button>
   <button id="btnWire">와이어프레임 <kbd>W</kbd></button>
-  <button id="btnGuides">가이드 <kbd>G</kbd></button>
+  <button id="btnGuides" title="출력 창에 점선·번호·격자선 표시 (기본: 숨김)">출력 보조선 <kbd>G</kbd></button>
   <button id="btnTest">테스트 패턴 <kbd>T</kbd></button>
   <label class="chk" style="margin:0;font-size:12px"><input id="autoTest" type="checkbox"> 출력 창 열면 자동</label>
   <span class="sep"></span>
@@ -141,7 +141,7 @@
     <div class="sec">
       <h3>단축키</h3>
       <div class="hint">
-        <kbd>W</kbd> 와이어프레임 · <kbd>G</kbd> 가이드 숨김 · <kbd>M</kbd> 모드 전환 · <kbd>Space</kbd> 재생/정지<br>
+        <kbd>W</kbd> 와이어프레임 · <kbd>G</kbd> 출력 창 보조선 표시/숨김 · <kbd>M</kbd> 모드 전환 · <kbd>Space</kbd> 재생/정지<br>
         <kbd>←↑↓→</kbd> 선택 점 1px (<kbd>Shift</kbd> 10px) · <kbd>[</kbd> <kbd>]</kbd> 이전/다음 점<br>
         출력 창: 더블클릭 / <kbd>F</kbd> 전체화면
       </div>
@@ -188,6 +188,7 @@
         <li>점을 클릭해 선택한 뒤 <kbd>←↑↓→</kbd> 1픽셀, <kbd>Shift</kbd>+방향키 10픽셀 이동</li>
         <li><kbd>[</kbd> <kbd>]</kbd> 로 이전/다음 점 선택</li>
         <li>아래 상태 줄에 선택한 점의 출력 좌표(px)가 표시됩니다</li>
+        <li>출력 창에는 보조선이 기본으로 나오지 않습니다. 실제 물체 위에서 점 위치를 보며 맞추고 싶을 때만 <kbd>G</kbd> 로 잠깐 켜세요</li>
         <li><kbd>T</kbd> 테스트 패턴(격자·원·색 막대)으로 비뚤어짐을 확인하세요. 원이 동그랗게, 격자가 반듯하게 보이면 성공입니다</li>
       </ul>
     </section>
@@ -240,7 +241,7 @@
       <ul class="check">
         <li>출력 창이 프로젝터 화면에서 <b>전체 화면</b>(<kbd>F</kbd>)인가요?</li>
         <li><kbd>T</kbd> 테스트 패턴을 껐나요? (위쪽 테스트 패턴 버튼이 꺼진 색)</li>
-        <li><kbd>G</kbd> 가이드를 숨겼나요? 숨기면 출력 창의 점선·번호·마우스 커서가 사라집니다.</li>
+        <li>출력 창에 보조선(점선·번호)이 없나요? 기본으로 숨겨져 있고, 위쪽 <span class="btn">출력 보조선</span> 이 꺼진 색이면 됩니다.</li>
         <li>동영상은 재생 중인가요? (<kbd>Space</kbd>)</li>
         <li>노트북 전원 연결, <b>화면 꺼짐·절전 끄기</b>, 알림 끄기(방해 금지)</li>
         <li>방을 최대한 어둡게, 물체는 <b>흰색·무광</b>일수록 선명합니다.</li>
@@ -254,7 +255,7 @@
       <h4>단축키</h4>
       <table class="keys">
         <tr><td><kbd>T</kbd></td><td>테스트 패턴 켜기/끄기 (출력 창에서도 가능)</td></tr>
-        <tr><td><kbd>G</kbd></td><td>가이드(점선·번호) 숨김/표시</td></tr>
+        <tr><td><kbd>G</kbd></td><td>출력 창 보조선(점선·번호·격자선) 표시/숨김 · 기본은 숨김, 제어 창 미리보기에는 항상 보임</td></tr>
         <tr><td><kbd>W</kbd></td><td>와이어프레임 (격자선) 켜기/끄기</td></tr>
         <tr><td><kbd>M</kbd></td><td>Corner Pin ↔ Mesh Warp 전환</td></tr>
         <tr><td><kbd>Space</kbd></td><td>동영상·작품 재생/정지</td></tr>
