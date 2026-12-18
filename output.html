@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WebBeam Output</title>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -16,6 +17,7 @@
 <canvas id="gl"></canvas>
 <canvas id="ov"></canvas>
 <div id="wait">제어 창 연결 대기 중…<br>더블클릭 또는 F: 전체화면 · W: 와이어프레임 · G: 가이드 숨김/표시</div>
+<script src="js/model3d.js"></script>
 <script src="js/art.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/output.js"></script>
