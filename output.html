@@ -11,12 +11,26 @@
   #gl { background: #000; }
   #wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
           color: #555; font: 16px sans-serif; text-align: center; pointer-events: none; line-height: 1.8; }
+  /* 전체 화면 도구 막대: 전체 화면이 아닐 때는 항상, 전체 화면에서는 마우스를 움직일 때만 보임 */
+  #fsbar { position: fixed; top: 14px; right: 14px; z-index: 10; display: flex; gap: 8px; transition: opacity .3s; }
+  #fsbar.hide { opacity: 0; pointer-events: none; }
+  #fsbar button { font: 700 15px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #fff; background: rgba(30, 40, 60, .85);
+          border: 1px solid rgba(140, 200, 255, .6); border-radius: 10px; padding: 10px 16px; cursor: pointer; }
+  #fsbar button:hover { background: rgba(60, 110, 170, .95); }
+  #fsbar button[hidden] { display: none; }
+  #fsmsg { position: fixed; top: 64px; right: 14px; z-index: 10; max-width: 360px; color: #ffd27a; font: 13px sans-serif;
+           background: rgba(0, 0, 0, .7); padding: 8px 12px; border-radius: 8px; display: none; line-height: 1.6; }
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
 <canvas id="ov"></canvas>
-<div id="wait">제어 창 연결 대기 중…<br>더블클릭 또는 F: 전체화면 · W: 와이어프레임 · G: 가이드 숨김/표시</div>
+<div id="wait">제어 창 연결 대기 중…<br>오른쪽 위 ⛶ 전체 화면 버튼, 더블클릭 또는 F: 전체화면 · W: 와이어프레임 · G: 가이드 숨김/표시</div>
+<div id="fsbar">
+  <button id="fsProj" hidden title="프로젝터(두 번째 화면)에 바로 전체 화면으로 띄웁니다">📽 프로젝터에 전체 화면</button>
+  <button id="fsBtn" title="이 화면을 전체 화면으로 (F, 더블클릭)">⛶ 전체 화면</button>
+</div>
+<div id="fsmsg"></div>
 <script src="js/model3d.js"></script>
 <script src="js/art.js"></script>
 <script src="js/engine.js"></script>
