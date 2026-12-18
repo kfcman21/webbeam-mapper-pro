@@ -10,6 +10,7 @@
 <header>
   <h1>WebBeam <span>Mapper Pro</span></h1>
   <button id="btnOpen" class="primary">출력 창 열기</button>
+  <button id="btnDemo" class="primary" title="상자(큐브) 3면 프로젝션 매핑 작품을 바로 만듭니다">🎬 작품 데모: 빛의 큐브</button>
   <span id="link" class="pill off">출력 창 미연결</span>
   <span class="sep"></span>
   <button id="btnPlay">⏸ 재생/정지 <kbd>Space</kbd></button>
@@ -80,12 +81,20 @@
         <option value="text">텍스트 / 배너</option>
         <option value="image">이미지 (png, jpg)</option>
         <option value="video">동영상 (mp4, webm)</option>
+        <option value="art">🎨 작품 (생성 아트)</option>
       </select>
       <div id="mColor" class="sub"><label>색상 <input id="mColorIn" type="color" value="#ffffff"></label></div>
       <div id="mText" class="sub">
         <textarea id="mTextIn" rows="3" placeholder="표시할 문구 (줄바꿈 가능)"></textarea>
         <div class="row gap"><label>글자색 <input id="mFg" type="color" value="#ffffff"></label><label>배경색 <input id="mBg" type="color" value="#000000"></label></div>
         <button id="mTextApply">텍스트 적용</button>
+      </div>
+      <div id="mArt" class="sub">
+        <label>작품 <select id="mArtPreset"></select></label>
+        <label>이 슬라이스가 맡을 면 <select id="mArtFace"></select></label>
+        <label>타이틀 문구 (줄마다 윗면 / 왼쪽 / 오른쪽)<textarea id="mArtTitle" rows="3"></textarea></label>
+        <button id="mArtApply">작품 적용</button>
+        <div class="hint">면을 윗면·왼쪽·오른쪽으로 나눠 맡기면 물결과 빛이 면과 면 사이를 이어서 흐릅니다. 벽이나 스크린 한 장에는 "단일 화면"을 고르세요.</div>
       </div>
       <button id="mPick" class="primary" style="width:100%;margin-top:8px">📁 이미지 / 동영상 파일 선택</button>
       <input id="mFileIn" type="file" accept="image/*,video/*" multiple hidden>
@@ -132,6 +141,7 @@
   </aside>
 </main>
 
+<script src="js/art.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/app.js"></script>
 </body>
