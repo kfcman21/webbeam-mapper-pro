@@ -4,7 +4,7 @@
   const { clamp } = WB;
   const STORE = 'webbeam-preset-v1';
 
-  let state = { output: { w: 1920, h: 1080 }, wireframe: true, guides: true, playing: true, slices: [] };
+  let state = { output: { w: 1920, h: 1080 }, wireframe: true, guides: true, playing: true, test: false, autoTest: true, slices: [] };
   const ui = { sel: null, pt: 0, maskEdit: false, soft: 0 };
   const blobs = new Map(); // sliceId -> File/Blob (이미지/동영상 원본)
   let outWin = null, connected = false;
@@ -17,7 +17,7 @@
   const handles = (s) => (s.mode === 'corner' ? WB.cornerIdx(s) : s.points.map((_, k) => k / 2).filter(Number.isInteger));
 
   function normalize(o, keepMedia) {
-    const st = { output: o.output && o.output.w > 0 ? o.output : { w: 1920, h: 1080 }, wireframe: o.wireframe !== false, guides: o.guides !== false, playing: o.playing !== false, slices: [] };
+    const st = { output: o.output && o.output.w > 0 ? o.output : { w: 1920, h: 1080 }, wireframe: o.wireframe !== false, guides: o.guides !== false, playing: o.playing !== false, test: false, autoTest: o.autoTest !== false, slices: [] };
     (o.slices || []).forEach((x, i) => {
       const s = Object.assign(WB.makeSlice(i + 1), x);
       s.cols = clamp(Math.round(s.cols) || 4, 2, 8); s.rows = clamp(Math.round(s.rows) || 4, 2, 8);
@@ -30,7 +30,7 @@
     });
     return st;
   }
-  const serialize = () => ({ app: 'webbeam-mapper-pro', version: 2, output: state.output, wireframe: state.wireframe, guides: state.guides, slices: state.slices });
+  const serialize = () => ({ app: 'webbeam-mapper-pro', version: 2, output: state.output, wireframe: state.wireframe, guides: state.guides, autoTest: state.autoTest, slices: state.slices });
 
   /* ---------------- 동기화 ---------------- */
   const link = new WB.Link(onMessage);
@@ -46,7 +46,9 @@
   function onMessage(m) {
     switch (m.type) {
       case 'HELLO':
-        setConnected(true); sendState(); state.slices.forEach(sendMedia); sendSync(); break;
+        setConnected(true);
+        if (state.autoTest) { state.test = true; refresh(); } // 출력 창이 열리면 테스트 패턴 자동 표시
+        sendState(); state.slices.forEach(sendMedia); sendSync(); break;
       case 'SIZE':
         setConnected(true);
         if (m.w > 100 && m.h > 100 && (m.w !== state.output.w || m.h !== state.output.h)) { state.output = { w: m.w, h: m.h }; layout(); changed(); }
@@ -80,6 +82,7 @@
     const s = cur();
     if (c === 'wire') state.wireframe = !state.wireframe;
     else if (c === 'guides') state.guides = !state.guides;
+    else if (c === 'test') state.test = !state.test;
     else if (c === 'play') { state.playing = !state.playing; r.setPlaying(state.playing); }
     else if (c === 'mode' && s) setMode(s, s.mode === 'corner' ? 'mesh' : 'corner');
     refresh(); changed();
@@ -89,6 +92,8 @@
     s.mode = mode;
     if (mode === 'corner') { WB.applyCornerGrid(s); if (!handles(s).includes(ui.pt)) ui.pt = 0; }
   }
+  $('btnTest').onclick = () => doCmd('test');
+  $('autoTest').onchange = (e) => { state.autoTest = e.target.checked; save(); };
   $('btnWire').onclick = () => doCmd('wire'); $('btnGuides').onclick = () => doCmd('guides'); $('btnPlay').onclick = () => doCmd('play');
 
   function nudge(dx, dy) {
@@ -102,7 +107,7 @@
     if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !['checkbox', 'button'].includes(t.type))) return;
     if (tag === 'BUTTON') t.blur();
     const k = e.key, K = k.toLowerCase(), step = e.shiftKey ? 10 : 1, s = cur();
-    if (K === 'w') doCmd('wire'); else if (K === 'g') doCmd('guides'); else if (K === 'm') doCmd('mode');
+    if (K === 'w') doCmd('wire'); else if (K === 'g') doCmd('guides'); else if (K === 't') doCmd('test'); else if (K === 'm') doCmd('mode');
     else if (k === ' ') { e.preventDefault(); doCmd('play'); }
     else if (k === 'ArrowLeft') { e.preventDefault(); nudge(-step, 0); }
     else if (k === 'ArrowRight') { e.preventDefault(); nudge(step, 0); }
@@ -312,6 +317,7 @@
 
   function refresh() {
     renderLayers();
+    $('btnTest').classList.toggle('on', state.test); $('autoTest').checked = state.autoTest;
     $('btnWire').classList.toggle('on', state.wireframe); $('btnGuides').classList.toggle('on', state.guides);
     $('btnPlay').textContent = (state.playing ? '⏸ 정지' : '▶ 재생') + ' (Space)';
     $('btnMask').classList.toggle('on', ui.maskEdit); $('btnMask').textContent = ui.maskEdit ? '마스크 편집 중…' : '마스크 편집';

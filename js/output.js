@@ -48,6 +48,7 @@
     if (k === 'f') toggleFs();
     else if (k === 'w') link.send({ type: 'CMD', cmd: 'wire' });
     else if (k === 'g') link.send({ type: 'CMD', cmd: 'guides' });
+    else if (k === 't') link.send({ type: 'CMD', cmd: 'test' });
     else if (k === 'm') link.send({ type: 'CMD', cmd: 'mode' });
     else if (e.key === ' ') { e.preventDefault(); link.send({ type: 'CMD', cmd: 'play' }); }
   });

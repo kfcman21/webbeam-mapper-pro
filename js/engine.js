@@ -201,6 +201,15 @@ void main(){
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     }
 
+    _testTex() {
+      if (!this.testTex) {
+        const gl = this.gl; this.testTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, this.testTex); this._params();
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, patternCanvas());
+      }
+      return this.testTex;
+    }
+
     /* 미디어 */
     setMedia(id, media, blob) {
       this._dropSrc(id);
@@ -310,7 +319,8 @@ void main(){
         this._updateGeometry(s, r); this._updateMask(s, r);
         const src = this.srcs.get((s.media && s.media.ref) || s.id);
         gl.activeTexture(gl.TEXTURE0);
-        if (!src) gl.bindTexture(gl.TEXTURE_2D, this.black);
+        if (this.state.test) gl.bindTexture(gl.TEXTURE_2D, this._testTex()); // 테스트 패턴 모드: 모든 슬라이스에 캘리브레이션 패턴
+        else if (!src) gl.bindTexture(gl.TEXTURE_2D, this.black);
         else gl.bindTexture(gl.TEXTURE_2D, src.tex);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, r.useMask ? r.maskTex : this.white);
         gl.uniform1f(this.u.uOpacity, s.opacity); gl.uniform1f(this.u.uBright, s.brightness); gl.uniform1f(this.u.uContrast, s.contrast);
