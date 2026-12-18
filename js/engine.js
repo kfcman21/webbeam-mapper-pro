@@ -21,8 +21,11 @@ const WB = (() => {
       points: defaultPoints(4, 4),
       mask: { points: [], feather: 0 },
       media: { type: 'pattern' },
+      blend: defaultBlend(),            // 엣지 블렌딩: 슬라이스 폭/높이 대비 겹침 비율(0~0.5)
+      crop: { x0: 0, y0: 0, x1: 1, y1: 1 }, // 텍스처에서 이 슬라이스가 보여줄 영역
     };
   }
+  const defaultBlend = () => ({ l: 0, r: 0, t: 0, b: 0, gamma: 2.2, curve: 1 });
 
   const cornerIdx = (s) => [0, s.cols, (s.rows + 1) * (s.cols + 1) - 1, s.rows * (s.cols + 1)]; // TL TR BR BL
 
@@ -153,9 +156,17 @@ void main(){ vUv=aUv; gl_Position=vec4(aPos,0.,1.); }`;
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform sampler2D uTex, uMask; uniform vec2 uRes; uniform float uOpacity, uBright, uContrast;
+uniform vec4 uBlend, uCrop; uniform vec2 uBlendP; // uBlend=(l,r,t,b)  uCrop=(x0,y0,x1,y1)  uBlendP=(gamma,curve)
+float ramp(float t, float p){ t=clamp(t,0.,1.); return t<0.5 ? 0.5*pow(2.*t,p) : 1.-0.5*pow(2.*(1.-t),p); }
 void main(){
-  vec3 c = texture(uTex, vUv).rgb;
+  vec3 c = texture(uTex, mix(uCrop.xy, uCrop.zw, vUv)).rgb;
   c = (c-0.5)*uContrast + 0.5 + uBright;
+  float w = 1.;
+  if(uBlend.x>0.) w *= ramp(vUv.x/uBlend.x, uBlendP.y);
+  if(uBlend.y>0.) w *= ramp((1.-vUv.x)/uBlend.y, uBlendP.y);
+  if(uBlend.z>0.) w *= ramp(vUv.y/uBlend.z, uBlendP.y);
+  if(uBlend.w>0.) w *= ramp((1.-vUv.y)/uBlend.w, uBlendP.y);
+  c = pow(pow(clamp(c,0.,1.), vec3(uBlendP.x))*w, vec3(1./uBlendP.x)); // 감마 보정 후 감쇠 (선형광 기준)
   float m = texture(uMask, vec2(gl_FragCoord.x/uRes.x, 1.0-gl_FragCoord.y/uRes.y)).r;
   o = vec4(clamp(c,0.,1.), uOpacity*m);
 }`;
@@ -170,7 +181,7 @@ void main(){
       gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS));
       gl.bindAttribLocation(p, 0, 'aPos'); gl.bindAttribLocation(p, 1, 'aUv'); gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-      this.u = {}; ['uTex', 'uMask', 'uRes', 'uOpacity', 'uBright', 'uContrast'].forEach((n) => (this.u[n] = gl.getUniformLocation(p, n)));
+      this.u = {}; ['uTex', 'uMask', 'uRes', 'uOpacity', 'uBright', 'uContrast', 'uBlend', 'uCrop', 'uBlendP'].forEach((n) => (this.u[n] = gl.getUniformLocation(p, n)));
       this.state = { slices: [], output: { w: 1920, h: 1080 } };
       this.res = new Map(); this.srcs = new Map(); this.playing = true;
       this.white = this._solidTex(255); this.black = this._solidTex(0);
@@ -193,6 +204,7 @@ void main(){
     /* 미디어 */
     setMedia(id, media, blob) {
       this._dropSrc(id);
+      if (media.ref) return; // 다른 슬라이스의 미디어를 공유 (frame()에서 ref 로 조회)
       const gl = this.gl, src = { type: media.type, el: null, tex: gl.createTexture(), dirty: true, video: false };
       gl.bindTexture(gl.TEXTURE_2D, src.tex); this._params();
       if (media.type === 'color') src.el = colorCanvas(media.color);
@@ -281,29 +293,36 @@ void main(){
       gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(this.prog); gl.uniform2f(this.u.uRes, w, h); gl.uniform1i(this.u.uTex, 0); gl.uniform1i(this.u.uMask, 1);
-      const live = new Set();
+      // 텍스처는 프레임당 한 번만 갱신 (같은 영상을 공유하는 슬라이스끼리 프레임이 어긋나지 않도록)
+      gl.activeTexture(gl.TEXTURE0);
+      this.srcs.forEach((src) => {
+        const el = src.el;
+        if (src.video ? el.readyState >= 2 : src.dirty && (src.type !== 'image' || src.ready)) {
+          gl.bindTexture(gl.TEXTURE_2D, src.tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); src.dirty = false;
+        }
+      });
+      const live = new Set(), usedSrc = new Set(this.state.slices.map((x) => (x.media && x.media.ref) || x.id));
       for (const s of this.state.slices) {
         live.add(s.id);
         const r = this._res(s);
         if (!s.visible || s.opacity <= 0) continue;
         this._updateGeometry(s, r); this._updateMask(s, r);
-        const src = this.srcs.get(s.id);
+        const src = this.srcs.get((s.media && s.media.ref) || s.id);
         gl.activeTexture(gl.TEXTURE0);
         if (!src) gl.bindTexture(gl.TEXTURE_2D, this.black);
-        else {
-          gl.bindTexture(gl.TEXTURE_2D, src.tex);
-          const el = src.el;
-          if (src.video) { if (el.readyState >= 2) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); }
-          else if (src.dirty && (src.type !== 'image' || src.ready)) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); src.dirty = false; }
-        }
+        else gl.bindTexture(gl.TEXTURE_2D, src.tex);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, r.useMask ? r.maskTex : this.white);
         gl.uniform1f(this.u.uOpacity, s.opacity); gl.uniform1f(this.u.uBright, s.brightness); gl.uniform1f(this.u.uContrast, s.contrast);
+        const bl = s.blend || defaultBlend(), cp = s.crop || { x0: 0, y0: 0, x1: 1, y1: 1 };
+        gl.uniform4f(this.u.uBlend, bl.l, bl.r, bl.t, bl.b); gl.uniform2f(this.u.uBlendP, bl.gamma, bl.curve);
+        gl.uniform4f(this.u.uCrop, cp.x0, cp.y0, cp.x1, cp.y1);
         gl.bindVertexArray(r.vao); gl.drawElements(gl.TRIANGLES, r.count, gl.UNSIGNED_INT, 0);
       }
       gl.bindVertexArray(null);
       for (const [id, r] of this.res) if (!live.has(id)) {
         gl.deleteVertexArray(r.vao); gl.deleteBuffer(r.vbo); gl.deleteBuffer(r.ibo); gl.deleteTexture(r.maskTex);
-        this.res.delete(id); this._dropSrc(id);
+        this.res.delete(id); if (!usedSrc.has(id)) this._dropSrc(id);
       }
     }
   }
@@ -348,6 +367,13 @@ void main(){
       const line = (f) => { ctx.beginPath(); for (let k = 0; k <= S * 4; k++) { const [x, y] = f(k / (S * 4)); k ? ctx.lineTo(x * w, y * h) : ctx.moveTo(x * w, y * h); } ctx.stroke(); };
       for (let j = 0; j <= s.rows; j++) line((t) => surf(t, j / s.rows));
       for (let i = 0; i <= s.cols; i++) line((t) => surf(i / s.cols, t));
+      const bl = s.blend; // 블렌드 구간 경계 (주황 점선)
+      if (bl && (bl.l || bl.r || bl.t || bl.b)) {
+        ctx.save(); ctx.strokeStyle = 'rgba(255,159,28,.95)'; ctx.setLineDash([5, 4]);
+        if (bl.l) line((t) => surf(bl.l, t)); if (bl.r) line((t) => surf(1 - bl.r, t));
+        if (bl.t) line((t) => surf(t, bl.t)); if (bl.b) line((t) => surf(t, 1 - bl.b));
+        ctx.restore();
+      }
       if (opt.numbers) {
         ctx.fillStyle = '#ffe14d';
         const W = s.cols + 1, idxs = s.mode === 'corner' ? cornerIdx(s) : s.points.map((_, k) => k / 2).filter(Number.isInteger);
@@ -356,5 +382,5 @@ void main(){
     }
   }
 
-  return { clamp, uid, defaultPoints, makeSlice, makeSurface, cornerIdx, applyCornerGrid, resizeGrid, Renderer, Link, drawGuides };
+  return { clamp, uid, defaultPoints, defaultBlend, makeSlice, makeSurface, cornerIdx, applyCornerGrid, resizeGrid, Renderer, Link, drawGuides };
 })();

@@ -24,7 +24,8 @@
       if (!Array.isArray(s.points) || s.points.length !== 2 * (s.cols + 1) * (s.rows + 1) || s.points.some((v) => !isFinite(v))) s.points = WB.defaultPoints(s.cols, s.rows);
       s.mask = Object.assign({ points: [], feather: 0 }, x.mask);
       s.media = Object.assign({ type: 'pattern' }, x.media);
-      if (!keepMedia && (s.media.type === 'image' || s.media.type === 'video')) s.media = { type: 'pattern', missing: s.media.name || '' };
+      s.blend = Object.assign(WB.defaultBlend(), x.blend); s.crop = Object.assign({ x0: 0, y0: 0, x1: 1, y1: 1 }, x.crop);
+      if (!keepMedia && !s.media.ref && (s.media.type === 'image' || s.media.type === 'video')) s.media = { type: 'pattern', missing: s.media.name || '' };
       st.slices.push(s);
     });
     return st;
@@ -173,6 +174,14 @@
   $('btnAdd').onclick = addSlice;
   $('btnDel').onclick = () => {
     const s = cur(); if (!s) return;
+    const heirs = state.slices.filter((x) => x.media.ref === s.id); // 이 슬라이스의 미디어를 공유 중인 슬라이스
+    if (heirs.length) {
+      const h0 = heirs[0], blob = blobs.get(s.id);
+      h0.media = { ...s.media }; delete h0.media.ref;
+      if (blob) { blobs.set(h0.id, blob); idbPut(h0.id, blob); }
+      r.setMedia(h0.id, h0.media, blob); sendMedia(h0);
+      heirs.slice(1).forEach((h) => { h.media = { ...h.media, ref: h0.id }; });
+    }
     state.slices = state.slices.filter((x) => x !== s); blobs.delete(s.id); idbDel(s.id);
     r.state = state; ui.sel = state.slices.length ? state.slices[state.slices.length - 1].id : null;
     if (!ui.sel) return addSlice();
@@ -209,6 +218,31 @@
   bind('pBright', 'oBright', 'brightness', (v) => v.toFixed(2));
   bind('pContrast', 'oContrast', 'contrast', (v) => v.toFixed(2));
   bind('pFeather', 'oFeather', null, (v) => v + 'px', (s, v) => (s.mask.feather = v));
+  const pct = (v) => Math.round(v * 1000) / 10 + '%';
+  [['pBl', 'oBl', 'l'], ['pBr', 'oBr', 'r'], ['pBt', 'oBt', 't'], ['pBb', 'oBb', 'b']].forEach(([i, o, k]) => bind(i, o, null, pct, (s, v) => (s.blend[k] = v)));
+  bind('pBg', 'oBg', null, (v) => v.toFixed(2), (s, v) => (s.blend.gamma = v));
+  bind('pBc', 'oBc', null, (v) => v.toFixed(2), (s, v) => (s.blend.curve = v));
+  $('sOv').addEventListener('input', (e) => ($('oSo').textContent = pct(parseFloat(e.target.value))));
+  $('btnSplit').onclick = () => {
+    const s = cur(); if (!s) return;
+    const n = +$('sN').value, o = parseFloat($('sOv').value), T = n - (n - 1) * o, ref = s.media.ref || s.id;
+    const owner = state.slices.find((x) => x.id === ref) || s;
+    const made = [];
+    for (let k = 0; k < n; k++) {
+      let t = k === 0 ? s : WB.makeSlice(state.slices.length + 1);
+      if (k > 0) { state.slices.push(t); t.media = { ...owner.media, ref: owner.id }; }
+      t.name = 'Proj ' + (k + 1); t.mode = 'corner'; t.cols = 4; t.rows = 4; t.smooth = true;
+      t.points = WB.defaultPoints(4, 4, k / n, 0, (k + 1) / n, 1);
+      t.crop = { x0: k * (1 - o) / T, y0: 0, x1: (k * (1 - o) + 1) / T, y1: 1 };
+      t.blend = { ...WB.defaultBlend(), l: k > 0 ? o : 0, r: k < n - 1 ? o : 0 };
+      made.push(t);
+    }
+    if (s !== owner) { s.media = { ...owner.media, ref: owner.id }; }
+    ui.sel = s.id; ui.pt = 0; r.state = state;
+    made.forEach((t) => { if (t.media.ref) r.setMedia(t.id, t.media); sendMedia(t); });
+    refresh(); changed();
+    flash(`${n}개 프로젝터 영역으로 분할했습니다 (겹침 ${pct(o)}). 각 슬라이스의 모서리를 실제 투사 영역에 맞추세요.`);
+  };
   $('pSoft').addEventListener('input', (e) => { ui.soft = parseFloat(e.target.value); $('oSoft').textContent = ui.soft || '끔'; });
   const regrid = () => { const s = cur(); if (!s) return; WB.resizeGrid(s, +$('pCols').value, +$('pRows').value); ui.pt = 0; refresh(); changed(); };
   $('pCols').addEventListener('input', regrid); $('pRows').addEventListener('input', regrid);
@@ -260,7 +294,7 @@
   const idbGet = async (k) => { try { const d = await idb(); return await new Promise((r) => { const q = d.transaction('media').objectStore('media').get(k); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); } catch (e) { return null; } };
   async function restoreMedia() {
     for (const s of state.slices) {
-      if (s.media.type !== 'image' && s.media.type !== 'video') continue;
+      if (s.media.ref || (s.media.type !== 'image' && s.media.type !== 'video')) continue;
       const b = await idbGet(s.id);
       if (b) { blobs.set(s.id, b); r.setMedia(s.id, s.media, b); sendMedia(s); }
       else { s.media = { type: 'pattern', missing: s.media.name || '' }; r.setMedia(s.id, s.media); sendMedia(s); }
@@ -287,6 +321,9 @@
     $('pOpacity').value = s.opacity; $('oOpacity').textContent = Math.round(s.opacity * 100) + '%';
     $('pBright').value = s.brightness; $('oBright').textContent = s.brightness.toFixed(2);
     $('pContrast').value = s.contrast; $('oContrast').textContent = s.contrast.toFixed(2);
+    [['pBl', 'oBl', 'l'], ['pBr', 'oBr', 'r'], ['pBt', 'oBt', 't'], ['pBb', 'oBb', 'b']].forEach(([i, o, k]) => { $(i).value = s.blend[k]; $(o).textContent = pct(s.blend[k]); });
+    $('pBg').value = s.blend.gamma; $('oBg').textContent = (+s.blend.gamma).toFixed(2); $('pBc').value = s.blend.curve; $('oBc').textContent = (+s.blend.curve).toFixed(2);
+    $('oSo').textContent = pct(parseFloat($('sOv').value));
     $('pFeather').value = s.mask.feather; $('oFeather').textContent = s.mask.feather + 'px';
     const m = s.media; $('mType').value = m.type; showMediaSub(m.type);
     $('mName').textContent = m.name ? '현재 파일: ' + m.name : m.missing ? `⚠ "${m.missing}" 파일을 다시 선택해야 합니다 (JSON 에는 영상/이미지 원본이 저장되지 않음)` : '';
