@@ -174,6 +174,22 @@ void main(){
   class Renderer {
     constructor(canvas) {
       this.canvas = canvas;
+      this.state = { slices: [], output: { w: 1920, h: 1080 } };
+      this.res = new Map(); this.srcs = new Map(); this.playing = true;
+      this.maskCanvas = document.createElement('canvas');
+      this._initGL();
+      // 그래픽 컨텍스트가 끊겨도(창을 오래 두거나 GPU 부족) 검은 화면으로 멈추지 않고 다시 살린다
+      canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
+      canvas.addEventListener('webglcontextrestored', () => {
+        this._initGL(); this.res.clear(); this.testTex = null;
+        this.srcs.forEach((s) => { s.tex = this.gl.createTexture(); this.gl.bindTexture(this.gl.TEXTURE_2D, s.tex); this._params(); s.dirty = true; });
+        this.lost = false;
+      });
+      const loop = () => { if (!this.lost && !this.gl.isContextLost()) this.frame(); this.raf = requestAnimationFrame(loop); };
+      loop();
+    }
+    _initGL() {
+      const canvas = this.canvas;
       const gl = (this.gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'high-performance' }));
       if (!gl) throw new Error('WebGL2 를 지원하지 않는 브라우저입니다.');
       const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
@@ -182,12 +198,7 @@ void main(){
       gl.bindAttribLocation(p, 0, 'aPos'); gl.bindAttribLocation(p, 1, 'aUv'); gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
       this.u = {}; ['uTex', 'uMask', 'uRes', 'uOpacity', 'uBright', 'uContrast', 'uBlend', 'uCrop', 'uBlendP'].forEach((n) => (this.u[n] = gl.getUniformLocation(p, n)));
-      this.state = { slices: [], output: { w: 1920, h: 1080 } };
-      this.res = new Map(); this.srcs = new Map(); this.playing = true;
       this.white = this._solidTex(255); this.black = this._solidTex(0);
-      this.maskCanvas = document.createElement('canvas');
-      const loop = () => { this.frame(); this.raf = requestAnimationFrame(loop); };
-      loop();
     }
     _solidTex(v) {
       const gl = this.gl, t = gl.createTexture();
@@ -315,10 +326,12 @@ void main(){
       // 텍스처는 프레임당 한 번만 갱신 (같은 영상을 공유하는 슬라이스끼리 프레임이 어긋나지 않도록)
       gl.activeTexture(gl.TEXTURE0);
       const at = this._artTime();
-      this.srcs.forEach((src) => {
-        const el = src.el;
-        if (src.art && !this.state.test) { WBArt.draw(el, src.media, at); src.dirty = true; }
-        if (src.model && !this.state.test) { src.model.render(at); src.dirty = true; }
+      // 숨긴 슬라이스의 작품·3D 모델은 그리지 않는다 (데모를 여러 번 만들어도 느려지지 않게)
+      const shown = new Set(this.state.slices.filter((x) => x.visible && x.opacity > 0).map((x) => (x.media && x.media.ref) || x.id));
+      this.srcs.forEach((src, id) => {
+        const el = src.el, on = !this.state.test && shown.has(id);
+        if (src.art && on) { WBArt.draw(el, src.media, at); src.dirty = true; }
+        if (src.model && on) { src.model.render(at); src.dirty = true; }
         if (src.video ? el.readyState >= 2 : src.dirty && (src.type !== 'image' || src.ready)) {
           gl.bindTexture(gl.TEXTURE_2D, src.tex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); src.dirty = false;

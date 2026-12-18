@@ -16,6 +16,34 @@ const WBModel = (() => {
   const LIBRARY = [['cheomseongdae', '첨성대'], ['celadon-maebyeong', '고려청자 상감 매병'], ['seongdeok-bell', '성덕대왕신종'], ['polar-bear', '북극곰'], ['penguin', '황제펭귄'], ['iceberg', '빙산'], ['glacier-mountain', '빙하 산맥'], ['coastal-city', '해안 도시'], ['pine-tree', '소나무']];
   const FONT = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 
+  // 창 하나에 WebGL 렌더러는 하나만 둔다. 모델마다 따로 만들면 데모를 몇 번 바꾸는 사이 브라우저 한도(약 16개)를 넘어
+  // 가장 오래된 컨텍스트(매핑 화면)가 꺼지고 제어 창·출력 창이 검게 변한다.
+  let shared = null, envTex = null;
+  const scenes = new Set();
+  function makeEnv(L) {
+    const pm = new L.THREE.PMREMGenerator(shared), old = envTex;
+    envTex = pm.fromScene(new L.RoomEnvironment(), 0.04).texture; pm.dispose();
+    scenes.forEach((s) => (s.environment = envTex)); if (old) old.dispose();
+  }
+  function sharedRenderer(L) {
+    if (shared) return shared;
+    const { THREE } = L;
+    shared = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    shared.setPixelRatio(1); shared.setSize(1280, 1000, false); shared.setClearColor(0x000000, 0);
+    shared.outputColorSpace = THREE.SRGBColorSpace; shared.toneMapping = THREE.ACESFilmicToneMapping; shared.toneMappingExposure = 1.15;
+    shared.domElement.addEventListener('webglcontextrestored', () => makeEnv(L)); // 복구되면 조명 환경맵도 다시 만듦
+    makeEnv(L);
+    return shared;
+  }
+  // 공유 렌더러의 왼쪽 아래 vw×vh 영역에 그리고, 그 영역의 캔버스 좌표(왼쪽 위 기준)를 돌려줌
+  function draw(r, scene, camera, vw, vh) {
+    const el = r.domElement;
+    if (vw > el.width || vh > el.height) r.setSize(Math.max(vw, el.width), Math.max(vh, el.height), false);
+    r.setViewport(0, 0, vw, vh); r.setScissor(0, 0, vw, vh); r.setScissorTest(true);
+    r.render(scene, camera);
+    return [0, el.height - vh, vw, vh];
+  }
+
   function create(media, blob) {
     const holo = media.view === 'holo';
     // aspect(가로/세로)가 있으면 그 비율로 그린다: 세로 패널에 16:9 화면을 넣으면 모델이 길쭉하게 늘어나 보이기 때문
@@ -27,11 +55,8 @@ const WBModel = (() => {
     (async () => {
       const L = await lib(); if (st.disposed) return;
       const { THREE } = L, vw = holo ? 360 : out.width, vh = holo ? 360 : out.height;
-      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-      renderer.setPixelRatio(1); renderer.setSize(vw, vh, false); renderer.setClearColor(0x000000, 0);
-      renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
-      const scene = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer);
-      scene.environment = pm.fromScene(new L.RoomEnvironment(), 0.04).texture;
+      const renderer = sharedRenderer(L);
+      const scene = new THREE.Scene(); scene.environment = envTex;
       scene.add(new THREE.HemisphereLight(0xffffff, 0x2a3442, 0.5));
       const key = new THREE.DirectionalLight(0xfff4e0, 2.2); key.position.set(3, 5, 4); scene.add(key);
       const rim = new THREE.DirectionalLight(0x8fd0ff, 1.6); rim.position.set(-4, 2.5, -3); scene.add(rim);
@@ -41,7 +66,8 @@ const WBModel = (() => {
       const url = blob ? URL.createObjectURL(blob) : media.url;
       const gltf = await new Promise((res, rej) => loader.load(url, res, undefined, rej));
       if (blob) URL.revokeObjectURL(url);
-      if (st.disposed) { renderer.dispose(); return; }
+      if (st.disposed) { draco.dispose(); return; }
+      scenes.add(scene);
       const obj = gltf.scene, box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
       const s = 2 / Math.max(size.x, size.y, size.z, 1e-6);
       obj.scale.setScalar(s); obj.position.set(-c.x * s, -c.y * s, -c.z * s);
@@ -49,7 +75,7 @@ const WBModel = (() => {
       const hgt = size.y * s, rad = (Math.hypot(size.x, size.z) * s) / 2, tf = Math.tan((camera.fov * Math.PI) / 360);
       const dist = Math.max(hgt / 2 / tf, rad / (tf * camera.aspect)) * 1.12 + rad;
       camera.position.set(0, hgt * 0.12, dist); camera.lookAt(0, 0, 0);
-      R = { renderer, scene, camera, pivot, pm, draco }; st.ready = true;
+      R = { renderer, scene, camera, pivot, draco, vw, vh }; st.ready = true;
     })().catch((e) => { st.err = (e && e.message) || String(e); });
 
     function text(msg, y, size, color) {
@@ -70,7 +96,7 @@ const WBModel = (() => {
         const { renderer, scene, camera, pivot } = R, ang = media.view === 'front' ? 0 : t * spin;
         if (!holo) {
           pivot.rotation.y = ang; pivot.position.y = Math.sin(t * 1.1) * 0.03;
-          renderer.render(scene, camera); g.drawImage(renderer.domElement, 0, 0, W, H);
+          const sr = draw(renderer, scene, camera, R.vw, R.vh); g.drawImage(renderer.domElement, sr[0], sr[1], sr[2], sr[3], 0, 0, W, H);
           if (media.label) text(media.label, H * 0.93, Math.round(Math.min(H * 0.05, (W * 0.92) / Math.max(media.label.length, 1))), '#ffffff');
           return;
         }
@@ -78,15 +104,15 @@ const WBModel = (() => {
         const sz = H / 3;
         [[Math.PI, 0], [Math.PI / 2, Math.PI / 2], [0, Math.PI], [-Math.PI / 2, -Math.PI / 2]].forEach(([rot, view]) => {
           pivot.rotation.y = ang + view; pivot.position.y = 0;
-          renderer.render(scene, camera);
-          g.save(); g.translate(W / 2, H / 2); g.rotate(rot); g.drawImage(renderer.domElement, -sz / 2, -sz * 1.5, sz, sz); g.restore();
+          const sr = draw(renderer, scene, camera, R.vw, R.vh);
+          g.save(); g.translate(W / 2, H / 2); g.rotate(rot); g.drawImage(renderer.domElement, sr[0], sr[1], sr[2], sr[3], -sz / 2, -sz * 1.5, sz, sz); g.restore();
         });
         g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 2; g.strokeRect(W / 2 - sz * 0.12, H / 2 - sz * 0.12, sz * 0.24, sz * 0.24);
       },
       dispose() {
         st.disposed = true; if (!R) return;
         R.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach((m) => { Object.values(m).forEach((v) => v && v.isTexture && v.dispose()); m.dispose(); }); });
-        R.pm.dispose(); R.draco.dispose(); R.renderer.dispose(); R.renderer.forceContextLoss(); R = null;
+        R.draco.dispose(); scenes.delete(R.scene); R = null; // 공유 렌더러는 남겨 둠
       },
     };
   }
