@@ -17,7 +17,7 @@
   const handles = (s) => (s.mode === 'corner' ? WB.cornerIdx(s) : s.points.map((_, k) => k / 2).filter(Number.isInteger));
 
   function normalize(o, keepMedia) {
-    const st = { output: o.output && o.output.w > 0 ? o.output : { w: 1920, h: 1080 }, wireframe: o.wireframe !== false, guides: o.guides !== false, playing: o.playing !== false, test: false, autoTest: o.autoTest !== false, slices: [] };
+    const st = { output: o.output && o.output.w > 0 ? o.output : { w: 1920, h: 1080 }, wireframe: o.wireframe !== false, guides: o.guides !== false, playing: o.playing !== false, test: false, autoTest: o.autoTest !== false, artEpoch: +o.artEpoch || 0, slices: [] };
     (o.slices || []).forEach((x, i) => {
       const s = Object.assign(WB.makeSlice(i + 1), x);
       s.cols = clamp(Math.round(s.cols) || 4, 2, 8); s.rows = clamp(Math.round(s.rows) || 4, 2, 8);
@@ -30,7 +30,7 @@
     });
     return st;
   }
-  const serialize = () => ({ app: 'webbeam-mapper-pro', version: 2, output: state.output, wireframe: state.wireframe, guides: state.guides, autoTest: state.autoTest, slices: state.slices });
+  const serialize = () => ({ app: 'webbeam-mapper-pro', version: 2, output: state.output, wireframe: state.wireframe, guides: state.guides, autoTest: state.autoTest, artEpoch: state.artEpoch || 0, slices: state.slices });
 
   /* ---------------- 동기화 ---------------- */
   const link = new WB.Link(onMessage);
@@ -270,6 +270,7 @@
     if (t === 'pattern') applyMedia(s, { type: 'pattern' });
     else if (t === 'color') applyMedia(s, { type: 'color', color: $('mColorIn').value });
     else if (t === 'text') applyMedia(s, { type: 'text', text: $('mTextIn').value, color: $('mFg').value, bg: $('mBg').value });
+    else if (t === 'art') applyMedia(s, artFromUI());
     else { $('mFileIn').value = ''; $('mFileIn').click(); refresh(); }
   };
   $('mPick').onclick = () => { $('mFileIn').value = ''; $('mFileIn').click(); };
@@ -292,9 +293,41 @@
   ['dragleave', 'drop'].forEach((ev) => stage.addEventListener(ev, (e) => { e.preventDefault(); stage.style.outline = ''; }));
   stage.addEventListener('drop', (e) => handleFiles(e.dataTransfer.files));
   function showMediaSub(t) {
+    $('mArt').style.display = t === 'art' ? 'block' : 'none';
     $('mColor').style.display = t === 'color' ? 'block' : 'none';
     $('mText').style.display = t === 'text' ? 'block' : 'none';
   }
+
+  /* 작품 (생성 아트) */
+  $('mArtPreset').innerHTML = WBArt.PRESETS.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('');
+  $('mArtFace').innerHTML = WBArt.FACES.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('');
+  $('mArtTitle').value = WBArt.DEFAULT_TITLE;
+  const artFromUI = () => ({ type: 'art', preset: $('mArtPreset').value, face: $('mArtFace').value, title: $('mArtTitle').value });
+  const artLive = () => { const s = cur(); if (s && s.media.type === 'art') applyMedia(s, artFromUI()); };
+  $('mArtPreset').onchange = artLive; $('mArtFace').onchange = artLive; $('mArtApply').onclick = () => { const s = cur(); if (s) applyMedia(s, artFromUI()); };
+
+  // 데모 작품 "빛의 큐브": 상자 하나의 보이는 3면(윗면·왼쪽·오른쪽)에 맞춘 슬라이스 3개를 만든다.
+  // 기존 슬라이스는 지우지 않고 숨김 처리만 한다 (레이어 목록의 눈 아이콘으로 다시 켤 수 있음).
+  function loadCubeDemo() {
+    state.slices.forEach((x) => (x.visible = false));
+    const W = state.output.w, H = state.output.h, sz = Math.min(H * 0.36, W * 0.24), cx = W / 2, cy = H * 0.52, c = 0.8660254;
+    const P = (x, y) => [(cx + x * sz) / W, (cy + y * sz) / H];
+    const O = P(0, 0), T = P(0, -1), UL = P(-c, -0.5), UR = P(c, -0.5), LL = P(-c, 0.5), LR = P(c, 0.5), B = P(0, 1);
+    const title = $('mArtTitle').value || WBArt.DEFAULT_TITLE, made = [];
+    [['top', '큐브 윗면', [UL, T, UR, O]], ['left', '큐브 왼쪽 면', [UL, O, B, LL]], ['right', '큐브 오른쪽 면', [O, UR, LR, B]]].forEach(([face, name, cs]) => {
+      const s = WB.makeSlice(state.slices.length + 1);
+      s.name = name; s.mode = 'corner';
+      WB.cornerIdx(s).forEach((k, i) => { s.points[2 * k] = cs[i][0]; s.points[2 * k + 1] = cs[i][1]; });
+      WB.applyCornerGrid(s);
+      s.media = { type: 'art', preset: 'cube', face, title };
+      state.slices.push(s); r.setMedia(s.id, s.media); made.push(s);
+    });
+    state.artEpoch = Date.now() / 1000; state.test = false; state.playing = true; r.setPlaying(true);
+    ui.sel = made[0].id; ui.pt = 0; ui.maskEdit = false; r.state = state;
+    refresh(); changed(); made.forEach(sendMedia);
+    flash('작품 "빛의 큐브"를 만들었습니다. 실제 상자에 맞추려면 각 면의 모서리 점을 드래그하세요. (기존 슬라이스는 숨김)');
+  }
+  $('btnDemo').onclick = loadCubeDemo;
 
   /* 미디어 원본 보관 (IndexedDB) - 새로고침 후에도 이미지/영상 복원 */
   const idb = () => new Promise((res, rej) => { const q = indexedDB.open('webbeam', 1); q.onupgradeneeded = () => q.result.createObjectStore('media'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
@@ -338,6 +371,7 @@
     const m = s.media; $('mType').value = m.type; showMediaSub(m.type);
     $('mName').textContent = m.name ? '현재 파일: ' + m.name : m.missing ? `⚠ "${m.missing}" 파일을 다시 선택해야 합니다 (JSON 에는 영상/이미지 원본이 저장되지 않음)` : '';
     if (m.type === 'color') $('mColorIn').value = m.color || '#ffffff';
+    if (m.type === 'art') { $('mArtPreset').value = m.preset || 'cube'; $('mArtFace').value = m.face || 'flat'; $('mArtTitle').value = m.title != null ? m.title : WBArt.DEFAULT_TITLE; }
     if (m.type === 'text') { $('mTextIn').value = m.text || ''; $('mFg').value = m.color || '#ffffff'; $('mBg').value = m.bg || '#000000'; }
   }
 
