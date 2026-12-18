@@ -2,6 +2,14 @@
 
 Tripo(studio.tripo3d.ai)로 만든 GLB 모델입니다. 1.5°C 퀘스트(kfcman21/climate-quest) 수업용으로 생성한 모델을 WebBeam 3D 모델 예시로 함께 씁니다.
 
+역사 유물 (2026-12-18 Tripo H3.5 텍스트→3D로 생성, 우리 유산 3D 전시관 예시에 사용)
+
+- cheomseongdae.glb 첨성대
+- celadon-maebyeong.glb 고려청자 상감 매병
+- seongdeok-bell.glb 성덕대왕신종
+
+1.5°C 퀘스트 모델
+
 - polar-bear.glb 북극곰
 - penguin.glb 황제펭귄
 - iceberg.glb 빙산
