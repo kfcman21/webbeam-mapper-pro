@@ -1,0 +1,91 @@
+/* WebBeam 3D 모델 미디어 (Tripo 등에서 내보낸 GLB/GLTF)
+ * Three.js 로 모델을 돌려 그린 화면을 2D 캔버스에 옮기고, 이 캔버스를 슬라이스 텍스처로 쓴다.
+ * 제어 창과 출력 창은 같은 시계(작품 시간)로 각도를 계산해 회전이 맞는다.
+ * 보여 주기: stage(무대 조명·회전) · holo(홀로그램 피라미드 4방향) · front(정면 고정)
+ */
+const WBModel = (() => {
+  let libP = null;
+  const lib = () => libP || (libP = (async () => {
+    const THREE = await import('three');
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+    const { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js');
+    const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+    return { THREE, GLTFLoader, DRACOLoader, RoomEnvironment };
+  })());
+  // 저장소 models/ 폴더의 Tripo 모델 (1.5°C 퀘스트 수업용으로 만든 모델)
+  const LIBRARY = [['polar-bear', '북극곰'], ['penguin', '황제펭귄'], ['iceberg', '빙산'], ['glacier-mountain', '빙하 산맥'], ['coastal-city', '해안 도시'], ['pine-tree', '소나무']];
+  const FONT = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+
+  function create(media, blob) {
+    const holo = media.view === 'holo';
+    const out = document.createElement('canvas'); out.width = holo ? 1080 : 1280; out.height = holo ? 1080 : 720;
+    const g = out.getContext('2d'), st = { ready: false, err: '', disposed: false };
+    let R = null;
+    (async () => {
+      const L = await lib(); if (st.disposed) return;
+      const { THREE } = L, vw = holo ? 360 : 1280, vh = holo ? 360 : 720;
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setPixelRatio(1); renderer.setSize(vw, vh, false); renderer.setClearColor(0x000000, 0);
+      renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+      const scene = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer);
+      scene.environment = pm.fromScene(new L.RoomEnvironment(), 0.04).texture;
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x2a3442, 0.5));
+      const key = new THREE.DirectionalLight(0xfff4e0, 2.2); key.position.set(3, 5, 4); scene.add(key);
+      const rim = new THREE.DirectionalLight(0x8fd0ff, 1.6); rim.position.set(-4, 2.5, -3); scene.add(rim);
+      const camera = new THREE.PerspectiveCamera(30, vw / vh, 0.05, 100);
+      const loader = new L.GLTFLoader(), draco = new L.DRACOLoader();
+      draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/'); loader.setDRACOLoader(draco);
+      const url = blob ? URL.createObjectURL(blob) : media.url;
+      const gltf = await new Promise((res, rej) => loader.load(url, res, undefined, rej));
+      if (blob) URL.revokeObjectURL(url);
+      if (st.disposed) { renderer.dispose(); return; }
+      const obj = gltf.scene, box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+      const s = 2 / Math.max(size.x, size.y, size.z, 1e-6);
+      obj.scale.setScalar(s); obj.position.set(-c.x * s, -c.y * s, -c.z * s);
+      const pivot = new THREE.Group(); pivot.add(obj); scene.add(pivot);
+      const hgt = size.y * s, rad = (Math.hypot(size.x, size.z) * s) / 2, tf = Math.tan((camera.fov * Math.PI) / 360);
+      const dist = Math.max(hgt / 2 / tf, rad / (tf * camera.aspect)) * 1.12 + rad;
+      camera.position.set(0, hgt * 0.12, dist); camera.lookAt(0, 0, 0);
+      R = { renderer, scene, camera, pivot, pm, draco }; st.ready = true;
+    })().catch((e) => { st.err = (e && e.message) || String(e); });
+
+    function text(msg, y, size, color) {
+      g.save(); g.font = '700 ' + size + 'px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color;
+      g.shadowColor = 'rgba(0,0,0,0.9)'; g.shadowBlur = size * 0.4; g.fillText(msg, out.width / 2, y); g.restore();
+    }
+    return {
+      canvas: out,
+      render(t) {
+        const W = out.width, H = out.height, spin = media.spin != null ? +media.spin : 0.4;
+        g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+        if (!holo) { // 무대: 스포트라이트와 바닥 빛
+          const rg = g.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, H * 0.8); rg.addColorStop(0, 'rgba(60,95,150,0.55)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = rg; g.fillRect(0, 0, W, H);
+          g.save(); g.translate(W / 2, H * 0.86); g.scale(1, 0.18); const fg = g.createRadialGradient(0, 0, 0, 0, 0, H * 0.5); fg.addColorStop(0, 'rgba(140,200,255,0.45)'); fg.addColorStop(1, 'rgba(140,200,255,0)'); g.fillStyle = fg; g.beginPath(); g.arc(0, 0, H * 0.5, 0, Math.PI * 2); g.fill(); g.restore();
+        }
+        if (!st.ready) { text(st.err ? '3D 모델을 불러오지 못했어요: ' + st.err.slice(0, 60) : '3D 모델 불러오는 중…', H / 2, Math.round(H * 0.04), st.err ? '#ff9a9a' : '#cfe8ff'); return; }
+        const { renderer, scene, camera, pivot } = R, ang = media.view === 'front' ? 0 : t * spin;
+        if (!holo) {
+          pivot.rotation.y = ang; pivot.position.y = Math.sin(t * 1.1) * 0.03;
+          renderer.render(scene, camera); g.drawImage(renderer.domElement, 0, 0, W, H);
+          if (media.label) text(media.label, H * 0.93, Math.round(H * 0.05), '#ffffff');
+          return;
+        }
+        // 홀로그램 피라미드: 4방향 화면, 머리 쪽이 바깥을 향하게 (가운데 표시에 피라미드 꼭지를 놓음)
+        const sz = H / 3;
+        [[Math.PI, 0], [Math.PI / 2, Math.PI / 2], [0, Math.PI], [-Math.PI / 2, -Math.PI / 2]].forEach(([rot, view]) => {
+          pivot.rotation.y = ang + view; pivot.position.y = 0;
+          renderer.render(scene, camera);
+          g.save(); g.translate(W / 2, H / 2); g.rotate(rot); g.drawImage(renderer.domElement, -sz / 2, -sz * 1.5, sz, sz); g.restore();
+        });
+        g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = 2; g.strokeRect(W / 2 - sz * 0.12, H / 2 - sz * 0.12, sz * 0.24, sz * 0.24);
+      },
+      dispose() {
+        st.disposed = true; if (!R) return;
+        R.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach((m) => { Object.values(m).forEach((v) => v && v.isTexture && v.dispose()); m.dispose(); }); });
+        R.pm.dispose(); R.draco.dispose(); R.renderer.dispose(); R.renderer.forceContextLoss(); R = null;
+      },
+    };
+  }
+  return { create, LIBRARY };
+})();
