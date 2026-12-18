@@ -12,8 +12,8 @@ const WBModel = (() => {
     const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
     return { THREE, GLTFLoader, DRACOLoader, RoomEnvironment };
   })());
-  // 저장소 models/ 폴더의 Tripo 모델 (1.5°C 퀘스트 수업용으로 만든 모델)
-  const LIBRARY = [['polar-bear', '북극곰'], ['penguin', '황제펭귄'], ['iceberg', '빙산'], ['glacier-mountain', '빙하 산맥'], ['coastal-city', '해안 도시'], ['pine-tree', '소나무']];
+  // 저장소 models/ 폴더의 Tripo 모델 (1.5°C 퀘스트 수업용 6개 + 역사 유물 3개)
+  const LIBRARY = [['cheomseongdae', '첨성대'], ['celadon-maebyeong', '고려청자 상감 매병'], ['seongdeok-bell', '성덕대왕신종'], ['polar-bear', '북극곰'], ['penguin', '황제펭귄'], ['iceberg', '빙산'], ['glacier-mountain', '빙하 산맥'], ['coastal-city', '해안 도시'], ['pine-tree', '소나무']];
   const FONT = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 
   function create(media, blob) {

@@ -340,6 +340,17 @@
     if (kind === 'stars') { // 교실 모서리(안쪽으로 접힌 두 벽): 모서리 선이 멀어서 짧아 보임
       return [['별자리 왼쪽 벽', 'cl', [[0.1, 0.08], [0.5, 0.16], [0.5, 0.84], [0.1, 0.92]], 'stars'], ['별자리 오른쪽 벽', 'cr', [[0.5, 0.16], [0.9, 0.08], [0.9, 0.92], [0.5, 0.84]], 'stars']];
     }
+    // Tripo 3D 역사 유물 (models/ 폴더의 GLB)
+    const M3 = (lib, view, spin, label) => ({ type: 'model', lib, url: 'models/' + lib + '.glb', name: lib + '.glb', view, spin, label });
+    const FULL = [[0.08, 0.1], [0.92, 0.1], [0.92, 0.9], [0.08, 0.9]];
+    if (kind === 'heritage3d') { // 세 폭 패널마다 유물 하나씩 (물의 순환과 같은 배치)
+      const ph = 0.66, pw = Math.min(0.29, (ph * H * 0.75) / W), gap = 0.03, x0 = 0.5 - (3 * pw + 2 * gap) / 2, y0 = 0.17;
+      const items = [['첨성대', M3('cheomseongdae', 'stage', 0.3, '첨성대 · 신라')], ['고려청자 상감 매병', M3('celadon-maebyeong', 'stage', 0.35, '청자 상감 매병 · 고려')], ['성덕대왕신종', M3('seongdeok-bell', 'stage', 0.3, '성덕대왕신종 · 통일신라')]];
+      return items.map(([nm, md], i) => { const x = x0 + i * (pw + gap); return ['유산 3D 전시 ' + (i + 1) + ': ' + nm, 'flat', [[x, y0], [x + pw, y0], [x + pw, y0 + ph], [x, y0 + ph]], md]; });
+    }
+    if (kind === 'cheom3d') return [['Tripo 3D 전시: 첨성대', 'flat', FULL, M3('cheomseongdae', 'stage', 0.3, '첨성대 · 신라의 천문대')]];
+    if (kind === 'bell3d') return [['Tripo 3D 전시: 성덕대왕신종', 'flat', FULL, M3('seongdeok-bell', 'stage', 0.3, '성덕대왕신종 · 통일신라의 범종')]];
+    if (kind === 'celadonholo') { const hw = (0.42 * H) / W; return [['홀로그램 피라미드: 고려청자', 'flat', [[0.5 - hw, 0.08], [0.5 + hw, 0.08], [0.5 + hw, 0.92], [0.5 - hw, 0.92]], M3('celadon-maebyeong', 'holo', 0.5, '')]]; }
     if (kind === 'tripo' || kind === 'holo') {
       if (kind === 'tripo') return [['Tripo 3D 전시: 북극곰', 'flat', [[0.08, 0.1], [0.92, 0.1], [0.92, 0.9], [0.08, 0.9]], { type: 'model', lib: 'polar-bear', url: 'models/polar-bear.glb', name: 'polar-bear.glb', view: 'stage', spin: 0.35, label: '북극곰 · 녹아내리는 북극의 얼음 위에서' }]];
       const hw = (0.42 * H) / W;
@@ -367,6 +378,10 @@
     tripo: 'Tripo 3D 모델 "북극곰" 전시를 만들었습니다. 미디어 → 3D 모델에서 다른 모델이나 내 GLB 파일로 바꿀 수 있습니다.',
     holo: '홀로그램 피라미드(4방향) 화면을 만들었습니다. 가운데 네모 표시에 피라미드 꼭지를 놓으세요.',
     bell: '역사 작품 "성덕대왕신종"을 만들었습니다 (36초 반복). 벽이나 스크린의 네 모서리에 맞추세요.',
+    heritage3d: 'Tripo 3D "우리 유산 3D 전시관"을 만들었습니다. 세로 판 3장에 첨성대·고려청자·성덕대왕신종이 하나씩 돌아갑니다. 패널마다 모서리 점을 맞추세요.',
+    cheom3d: 'Tripo 3D 모델 "첨성대" 전시를 만들었습니다. 벽이나 스크린의 네 모서리에 맞추세요.',
+    bell3d: 'Tripo 3D 모델 "성덕대왕신종" 전시를 만들었습니다. 벽이나 스크린의 네 모서리에 맞추세요.',
+    celadonholo: '고려청자 홀로그램 피라미드(4방향) 화면을 만들었습니다. 가운데 네모 표시에 피라미드 꼭지를 놓으세요.',
   };
   function loadDemo(kind) {
     state.slices.forEach((x) => (x.visible = false));
