@@ -34,7 +34,8 @@
     if (ov.width !== Math.round(w * dpr) || ov.height !== Math.round(h * dpr)) { ov.width = Math.round(w * dpr); ov.height = Math.round(h * dpr); }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const st = r.state;
-    if (st.guides === false) { g.clearRect(0, 0, w, h); document.body.style.cursor = 'none'; }
+    if (!st.guides) { // 출력 창 보조선은 기본 숨김 (제어 창에서 G 로 켤 때만 표시)
+      g.clearRect(0, 0, w, h); document.body.style.cursor = 'none'; }
     else {
       document.body.style.cursor = '';
       WB.drawGuides(g, w, h, st, { crosshair: true, wireframe: st.wireframe, numbers: true, selected: st.selected });
