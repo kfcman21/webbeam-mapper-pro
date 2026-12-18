@@ -2,7 +2,7 @@
 
 Tripo(studio.tripo3d.ai)로 만든 GLB 모델입니다. 1.5°C 퀘스트(kfcman21/climate-quest) 수업용으로 생성한 모델을 WebBeam 3D 모델 예시로 함께 씁니다.
 
-역사 유물 (2026-12-18 Tripo H3.5 텍스트→3D로 생성, 우리 유산 3D 전시관 예시에 사용)
+역사 유물 (2026-12-18 국가유산청 공개 사진을 참고해 Tripo 이미지→3D로 생성, 우리 유산 3D 전시관 예시에 사용. AI 생성 모델이라 세부 문양은 실제 유물과 다를 수 있음)
 
 - cheomseongdae.glb 첨성대
 - celadon-maebyeong.glb 고려청자 상감 매병
