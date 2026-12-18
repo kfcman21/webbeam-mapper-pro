@@ -85,7 +85,10 @@
         <div class="row gap"><label>글자색 <input id="mFg" type="color" value="#ffffff"></label><label>배경색 <input id="mBg" type="color" value="#000000"></label></div>
         <button id="mTextApply">텍스트 적용</button>
       </div>
-      <div id="mFile" class="sub"><input id="mFileIn" type="file"><div id="mName" class="hint"></div></div>
+      <button id="mPick" class="primary" style="width:100%;margin-top:8px">📁 이미지 / 동영상 파일 선택</button>
+      <input id="mFileIn" type="file" accept="image/*,video/*" multiple hidden>
+      <div id="mName" class="hint"></div>
+      <div class="hint">미리보기 화면에 파일을 끌어다 놓아도 됩니다. 여러 파일을 놓으면 슬라이스가 추가됩니다. (png, jpg, gif, webp, mp4, webm 등)</div>
     </div>
 
     <div class="sec">

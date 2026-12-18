@@ -16,7 +16,7 @@
   const cur = () => state.slices.find((s) => s.id === ui.sel) || null;
   const handles = (s) => (s.mode === 'corner' ? WB.cornerIdx(s) : s.points.map((_, k) => k / 2).filter(Number.isInteger));
 
-  function normalize(o) {
+  function normalize(o, keepMedia) {
     const st = { output: o.output && o.output.w > 0 ? o.output : { w: 1920, h: 1080 }, wireframe: o.wireframe !== false, guides: o.guides !== false, playing: o.playing !== false, slices: [] };
     (o.slices || []).forEach((x, i) => {
       const s = Object.assign(WB.makeSlice(i + 1), x);
@@ -24,7 +24,7 @@
       if (!Array.isArray(s.points) || s.points.length !== 2 * (s.cols + 1) * (s.rows + 1) || s.points.some((v) => !isFinite(v))) s.points = WB.defaultPoints(s.cols, s.rows);
       s.mask = Object.assign({ points: [], feather: 0 }, x.mask);
       s.media = Object.assign({ type: 'pattern' }, x.media);
-      if (s.media.type === 'image' || s.media.type === 'video') s.media = { type: 'pattern', missing: s.media.name || '' };
+      if (!keepMedia && (s.media.type === 'image' || s.media.type === 'video')) s.media = { type: 'pattern', missing: s.media.name || '' };
       st.slices.push(s);
     });
     return st;
@@ -173,7 +173,7 @@
   $('btnAdd').onclick = addSlice;
   $('btnDel').onclick = () => {
     const s = cur(); if (!s) return;
-    state.slices = state.slices.filter((x) => x !== s); blobs.delete(s.id);
+    state.slices = state.slices.filter((x) => x !== s); blobs.delete(s.id); idbDel(s.id);
     r.state = state; ui.sel = state.slices.length ? state.slices[state.slices.length - 1].id : null;
     if (!ui.sel) return addSlice();
     refresh(); changed();
@@ -219,7 +219,7 @@
 
   /* 미디어 */
   function applyMedia(s, media, blob) {
-    s.media = media; blob ? blobs.set(s.id, blob) : blobs.delete(s.id);
+    s.media = media; blob ? (blobs.set(s.id, blob), idbPut(s.id, blob)) : (blobs.delete(s.id), idbDel(s.id));
     r.setMedia(s.id, media, blob); sendMedia(s); changed(); refresh();
   }
   $('mType').onchange = (e) => {
@@ -227,18 +227,45 @@
     if (t === 'pattern') applyMedia(s, { type: 'pattern' });
     else if (t === 'color') applyMedia(s, { type: 'color', color: $('mColorIn').value });
     else if (t === 'text') applyMedia(s, { type: 'text', text: $('mTextIn').value, color: $('mFg').value, bg: $('mBg').value });
-    else { $('mFileIn').accept = t === 'image' ? 'image/*' : 'video/*'; $('mFileIn').value = ''; showMediaSub(t); $('mFileIn').click(); }
+    else { $('mFileIn').value = ''; $('mFileIn').click(); refresh(); }
   };
+  $('mPick').onclick = () => { $('mFileIn').value = ''; $('mFileIn').click(); };
   $('mColorIn').addEventListener('input', (e) => { const s = cur(); if (s && s.media.type === 'color') applyMedia(s, { type: 'color', color: e.target.value }); });
   $('mTextApply').onclick = () => { const s = cur(); if (s) applyMedia(s, { type: 'text', text: $('mTextIn').value, color: $('mFg').value, bg: $('mBg').value }); };
-  $('mFileIn').onchange = (e) => {
-    const s = cur(), f = e.target.files[0]; if (!s || !f) return;
-    applyMedia(s, { type: $('mType').value, name: f.name }, f);
-  };
+  const fileKind = (f) => (f.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogv)$/i.test(f.name) ? 'video' : f.type.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/i.test(f.name) ? 'image' : null);
+  function flash(msg) { ui.flash = { msg, until: performance.now() + 4000 }; }
+  function handleFiles(files) {
+    const list = [...files].filter(fileKind);
+    if (!list.length) return flash('지원하지 않는 파일입니다. 이미지(png, jpg, gif, webp) 또는 동영상(mp4, webm)을 선택하세요.');
+    list.forEach((f, i) => {
+      if (i > 0 || !cur()) addSlice();
+      applyMedia(cur(), { type: fileKind(f), name: f.name }, f);
+    });
+    flash(`${list.length}개 파일을 적용했습니다.`);
+  }
+  $('mFileIn').onchange = (e) => handleFiles(e.target.files);
+  const stage = $('stage');
+  ['dragenter', 'dragover'].forEach((ev) => stage.addEventListener(ev, (e) => { e.preventDefault(); stage.style.outline = '2px dashed #4cc9f0'; }));
+  ['dragleave', 'drop'].forEach((ev) => stage.addEventListener(ev, (e) => { e.preventDefault(); stage.style.outline = ''; }));
+  stage.addEventListener('drop', (e) => handleFiles(e.dataTransfer.files));
   function showMediaSub(t) {
     $('mColor').style.display = t === 'color' ? 'block' : 'none';
     $('mText').style.display = t === 'text' ? 'block' : 'none';
-    $('mFile').style.display = t === 'image' || t === 'video' ? 'block' : 'none';
+  }
+
+  /* 미디어 원본 보관 (IndexedDB) - 새로고침 후에도 이미지/영상 복원 */
+  const idb = () => new Promise((res, rej) => { const q = indexedDB.open('webbeam', 1); q.onupgradeneeded = () => q.result.createObjectStore('media'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+  const idbPut = async (k, v) => { try { const d = await idb(); d.transaction('media', 'readwrite').objectStore('media').put(v, k); } catch (e) {} };
+  const idbDel = async (k) => { try { const d = await idb(); d.transaction('media', 'readwrite').objectStore('media').delete(k); } catch (e) {} };
+  const idbGet = async (k) => { try { const d = await idb(); return await new Promise((r) => { const q = d.transaction('media').objectStore('media').get(k); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); } catch (e) { return null; } };
+  async function restoreMedia() {
+    for (const s of state.slices) {
+      if (s.media.type !== 'image' && s.media.type !== 'video') continue;
+      const b = await idbGet(s.id);
+      if (b) { blobs.set(s.id, b); r.setMedia(s.id, s.media, b); sendMedia(s); }
+      else { s.media = { type: 'pattern', missing: s.media.name || '' }; r.setMedia(s.id, s.media); sendMedia(s); }
+    }
+    refresh(); sendState();
   }
 
   /* 마스크 */
@@ -320,7 +347,7 @@
         og.strokeStyle = on ? '#fff' : '#4cc9f0'; og.lineWidth = 2; og.stroke();
       });
       const k = ui.pt, W = s.cols + 1;
-      $('status').textContent = ui.maskEdit
+      $('status').textContent = ui.flash && performance.now() < ui.flash.until ? ui.flash.msg : ui.maskEdit
         ? `마스크 편집 — 점 ${mk.length}개 (3개 이상이면 적용)`
         : `${s.name} · 점 #${k} (열 ${k % W}, 행 ${Math.floor(k / W)}) = (${(s.points[2 * k] * state.output.w).toFixed(1)}, ${(s.points[2 * k + 1] * state.output.h).toFixed(1)}) px · 출력 ${state.output.w}×${state.output.h}`;
     }
@@ -330,11 +357,11 @@
   /* ---------------- 시작 ---------------- */
   let init = null;
   try { init = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch (e) {}
-  state = normalize(init && Array.isArray(init.slices) ? init : { slices: [] });
+  state = normalize(init && Array.isArray(init.slices) ? init : { slices: [] }, true);
   if (!state.slices.length) state.slices.push(WB.makeSlice(1));
   r.state = state; state.slices.forEach((s) => r.setMedia(s.id, s.media));
   ui.sel = state.slices[state.slices.length - 1].id;
   r.setPlaying(state.playing);
-  layout(); refresh(); drawOverlay(); sendState();
+  layout(); refresh(); drawOverlay(); sendState(); restoreMedia();
   window.addEventListener('beforeunload', () => { try { localStorage.setItem(STORE, JSON.stringify(serialize())); } catch (e) {} });
 })();
