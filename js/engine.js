@@ -225,6 +225,8 @@ void main(){
         const v = document.createElement('video'); src.url = URL.createObjectURL(blob);
         v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.src = src.url; src.el = v; src.video = true;
         if (this.playing) v.play().catch(() => {});
+      } else if (media.type === 'model' && (blob || media.url) && typeof WBModel !== 'undefined') {
+        src.model = WBModel.create(media, blob); src.el = src.model.canvas; // Tripo 등 GLB 3D 모델: 매 프레임 Three.js 로 그림
       } else if (media.type === 'art' && typeof WBArt !== 'undefined') {
         src.el = document.createElement('canvas'); src.art = true; src.media = media; // 매 프레임 생성 아트로 다시 그림
       } else src.el = patternCanvas();
@@ -233,6 +235,7 @@ void main(){
     _dropSrc(id) {
       const s = this.srcs.get(id); if (!s) return;
       this.gl.deleteTexture(s.tex);
+      if (s.model) s.model.dispose();
       if (s.video) { s.el.pause(); s.el.removeAttribute('src'); s.el.load(); }
       if (s.url) URL.revokeObjectURL(s.url);
       this.srcs.delete(id);
@@ -315,6 +318,7 @@ void main(){
       this.srcs.forEach((src) => {
         const el = src.el;
         if (src.art && !this.state.test) { WBArt.draw(el, src.media, at); src.dirty = true; }
+        if (src.model && !this.state.test) { src.model.render(at); src.dirty = true; }
         if (src.video ? el.readyState >= 2 : src.dirty && (src.type !== 'image' || src.ready)) {
           gl.bindTexture(gl.TEXTURE_2D, src.tex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); src.dirty = false;
