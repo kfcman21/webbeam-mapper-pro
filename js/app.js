@@ -4,7 +4,7 @@
   const { clamp } = WB;
   const STORE = 'webbeam-preset-v1';
 
-  let state = { output: { w: 1920, h: 1080 }, wireframe: true, guides: true, playing: true, test: false, autoTest: true, slices: [] };
+  let state = { output: { w: 1920, h: 1080 }, wireframe: true, guides: false, playing: true, test: false, autoTest: true, slices: [] };
   const ui = { sel: null, pt: 0, maskEdit: false, soft: 0 };
   const blobs = new Map(); // sliceId -> File/Blob (이미지/동영상 원본)
   let outWin = null, connected = false;
@@ -17,7 +17,7 @@
   const handles = (s) => (s.mode === 'corner' ? WB.cornerIdx(s) : s.points.map((_, k) => k / 2).filter(Number.isInteger));
 
   function normalize(o, keepMedia) {
-    const st = { output: o.output && o.output.w > 0 ? o.output : { w: 1920, h: 1080 }, wireframe: o.wireframe !== false, guides: o.guides !== false, playing: o.playing !== false, test: false, autoTest: o.autoTest !== false, artEpoch: +o.artEpoch || 0, slices: [] };
+    const st = { output: o.output && o.output.w > 0 ? o.output : { w: 1920, h: 1080 }, wireframe: o.wireframe !== false, guides: o.outGuides === true, /* 출력 창 보조선: 기본 숨김 */ playing: o.playing !== false, test: false, autoTest: o.autoTest !== false, artEpoch: +o.artEpoch || 0, slices: [] };
     (o.slices || []).forEach((x, i) => {
       const s = Object.assign(WB.makeSlice(i + 1), x);
       s.cols = clamp(Math.round(s.cols) || 4, 2, 8); s.rows = clamp(Math.round(s.rows) || 4, 2, 8);
@@ -30,7 +30,7 @@
     });
     return st;
   }
-  const serialize = () => ({ app: 'webbeam-mapper-pro', version: 2, output: state.output, wireframe: state.wireframe, guides: state.guides, autoTest: state.autoTest, artEpoch: state.artEpoch || 0, slices: state.slices });
+  const serialize = () => ({ app: 'webbeam-mapper-pro', version: 2, output: state.output, wireframe: state.wireframe, outGuides: state.guides, autoTest: state.autoTest, artEpoch: state.artEpoch || 0, slices: state.slices });
 
   /* ---------------- 동기화 ---------------- */
   const link = new WB.Link(onMessage);
