@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WebBeam Mapper Pro</title>
 <link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
 </head>
 <body>
 <header>
@@ -17,6 +18,10 @@
     <option value="stars">북쪽 하늘 별자리 · 교실 모서리</option>
     <option value="tree">사계절 나무 · 벽 한 면</option>
     <option value="ocean">바다 속 빛 · 벽 한 면</option>
+    <optgroup label="Tripo 3D 모델">
+      <option value="tripo">3D 모델 전시 · 북극곰 (Tripo)</option>
+      <option value="holo">홀로그램 피라미드 · 황제펭귄 (Tripo)</option>
+    </optgroup>
     <optgroup label="역사 유물 · 수업 연계">
       <option value="cheom">첨성대 · 신라 천문대</option>
       <option value="hunmin">훈민정음 · 글자를 만든 원리</option>
@@ -96,6 +101,7 @@
         <option value="image">이미지 (png, jpg)</option>
         <option value="video">동영상 (mp4, webm)</option>
         <option value="art">🎨 작품 (생성 아트)</option>
+        <option value="model">🧊 3D 모델 (Tripo GLB)</option>
       </select>
       <div id="mColor" class="sub"><label>색상 <input id="mColorIn" type="color" value="#ffffff"></label></div>
       <div id="mText" class="sub">
@@ -110,8 +116,16 @@
         <button id="mArtApply">작품 적용</button>
         <div class="hint">면을 나눠 맡기면 빛과 그림이 면과 면 사이를 이어서 흐릅니다. 빛의 큐브는 윗면·왼쪽·오른쪽, 물의 순환은 세 폭 패널 ①②③, 별자리는 모서리 두 벽 왼쪽·오른쪽을 고르세요. 벽이나 스크린 한 장에는 "단일 화면"을 고르세요.</div>
       </div>
+      <div id="mModel" class="sub">
+        <label>모델 <select id="mModelLib"></select></label>
+        <label>보여 주기 <select id="mModelView"><option value="stage">무대 조명 · 천천히 회전</option><option value="holo">홀로그램 피라미드 (4방향)</option><option value="front">정면 고정</option></select></label>
+        <label>회전 속도 <output id="oModelSpin">0.40</output><input id="mModelSpin" type="range" min="0" max="1.5" step="0.05" value="0.4"></label>
+        <label>이름표 (무대 모드 아래쪽 문구) <input id="mModelLabel" type="text" placeholder="예: 첨성대 · 신라의 천문대"></label>
+        <button id="mModelApply">3D 모델 적용</button>
+        <div class="hint">Tripo(studio.tripo3d.ai)에서 모델을 만든 뒤 내보내기 → <b>GLB</b> 로 받은 파일을 아래 📁 버튼으로 고르거나 미리보기에 끌어다 놓으세요.</div>
+      </div>
       <button id="mPick" class="primary" style="width:100%;margin-top:8px">📁 이미지 / 동영상 파일 선택</button>
-      <input id="mFileIn" type="file" accept="image/*,video/*" multiple hidden>
+      <input id="mFileIn" type="file" accept="image/*,video/*,.glb,.gltf" multiple hidden>
       <div id="mName" class="hint"></div>
       <div class="hint">미리보기 화면에 파일을 끌어다 놓아도 됩니다. 여러 파일을 놓으면 슬라이스가 추가됩니다. (png, jpg, gif, webp, mp4, webm 등)</div>
     </div>
@@ -228,6 +242,17 @@
         <tr><th>프로젝트</th><td>모둠별로 유물 하나를 맡아 종이 모형(원통·상자)을 만들고 Mesh Warp로 맞춰 "빛으로 만나는 우리 유산" 전시회 열기.</td></tr>
       </table>
       <p class="hint">설명 문구는 초등 교과서 수준의 일반적인 내용으로 구성했습니다. 수업 전에 선생님이 사용하는 교과서 표현과 한 번 맞춰 보세요.</p>
+      <h4>🧊 Tripo 3D 모델 활용</h4>
+      <ol class="steps">
+        <li><b>만들기</b> — <code>studio.tripo3d.ai</code> 에서 글(프롬프트)이나 그림·사진으로 3D 모델을 생성합니다. 학생이 그린 유물·동물 그림을 사진 찍어 올리면 그대로 입체가 됩니다.</li>
+        <li><b>내보내기</b> — 모델 화면의 <span class="btn">내보내기</span> → 형식 <b>GLB</b> 로 받습니다.</li>
+        <li><b>넣기</b> — 미디어 → <span class="btn">🧊 3D 모델 (Tripo GLB)</span> 를 고르고 <span class="btn">📁 파일 선택</span>, 또는 GLB 파일을 미리보기에 끌어다 놓습니다. 파일은 이 컴퓨터 브라우저에만 저장됩니다.</li>
+        <li><b>보여 주기</b> — <b>무대 조명</b>(벽·스크린에서 천천히 회전, 아래에 이름표), <b>홀로그램 피라미드</b>(4방향 화면), <b>정면 고정</b> 중에서 고릅니다.</li>
+      </ol>
+      <p>예시로 1.5°C 퀘스트 수업에 쓴 Tripo 모델 6개(북극곰, 황제펭귄, 빙산, 빙하 산맥, 해안 도시, 소나무)가 들어 있습니다.</p>
+      <h4>홀로그램 피라미드 만들기 (메이커 활동)</h4>
+      <p>투명 필름(OHP·투명 파일)으로 <b>아랫변 1cm · 윗변 6cm · 높이 3.5cm</b> 사다리꼴 4장을 잘라 붙이면 휴대폰·태블릿용 피라미드가 됩니다. 좁은 쪽을 아래로, 화면 가운데 네모 표시에 놓고 방을 어둡게 하면 모델이 공중에 떠 보입니다. 모니터나 프로젝터처럼 큰 화면은 같은 비율로 키우세요.</p>
+      <p class="tip">🔒 Tripo 무료 계정은 만든 모델이 공개될 수 있습니다. 학생 얼굴이나 이름이 들어간 사진·그림은 올리지 말고, 계정 설정의 공개 범위를 확인하세요.</p>
       <h4>설치하고 맞추기</h4>
       <ol class="steps">
         <li>작품을 고르고 <span class="btn">🎬 작품 데모 만들기</span> → 필요한 슬라이스가 생깁니다. 기존 슬라이스는 지워지지 않고 숨김 처리됩니다.</li>
@@ -338,6 +363,7 @@
   window.WBHelp = { open };
 })();
 </script>
+<script src="js/model3d.js"></script>
 <script src="js/art.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/app.js"></script>
