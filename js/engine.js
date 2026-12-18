@@ -225,6 +225,8 @@ void main(){
         const v = document.createElement('video'); src.url = URL.createObjectURL(blob);
         v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.src = src.url; src.el = v; src.video = true;
         if (this.playing) v.play().catch(() => {});
+      } else if (media.type === 'art' && typeof WBArt !== 'undefined') {
+        src.el = document.createElement('canvas'); src.art = true; src.media = media; // 매 프레임 생성 아트로 다시 그림
       } else src.el = patternCanvas();
       this.srcs.set(id, src);
     }
@@ -243,6 +245,11 @@ void main(){
       this.srcs.forEach((s, id) => {
         if (s.video && times[id] != null && s.el.readyState > 0 && Math.abs(s.el.currentTime - times[id]) > 0.25) s.el.currentTime = times[id];
       });
+    }
+    _artTime() { // 두 창이 같은 시계를 쓰도록 Date.now 기준 (정지 시 그 자리에서 멈춤)
+      const now = Date.now() / 1000 - (this.state.artEpoch || 0);
+      if (this.playing || this._artT == null) this._artT = now;
+      return this._artT;
     }
     videoTimes() { const o = {}; this.srcs.forEach((s, id) => { if (s.video) o[id] = s.el.currentTime; }); return o; }
 
@@ -304,8 +311,10 @@ void main(){
       gl.useProgram(this.prog); gl.uniform2f(this.u.uRes, w, h); gl.uniform1i(this.u.uTex, 0); gl.uniform1i(this.u.uMask, 1);
       // 텍스처는 프레임당 한 번만 갱신 (같은 영상을 공유하는 슬라이스끼리 프레임이 어긋나지 않도록)
       gl.activeTexture(gl.TEXTURE0);
+      const at = this._artTime();
       this.srcs.forEach((src) => {
         const el = src.el;
+        if (src.art && !this.state.test) { WBArt.draw(el, src.media, at); src.dirty = true; }
         if (src.video ? el.readyState >= 2 : src.dirty && (src.type !== 'image' || src.ready)) {
           gl.bindTexture(gl.TEXTURE_2D, src.tex);
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el); src.dirty = false;
