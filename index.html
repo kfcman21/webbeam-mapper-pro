@@ -9,6 +9,7 @@
 <body>
 <header>
   <h1>WebBeam <span>Mapper Pro</span></h1>
+  <button id="btnHelp" title="처음이라면 여기부터">❓ 사용법</button>
   <button id="btnOpen" class="primary">출력 창 열기</button>
   <button id="btnDemo" class="primary" title="상자(큐브) 3면 프로젝션 매핑 작품을 바로 만듭니다">🎬 작품 데모: 빛의 큐브</button>
   <span id="link" class="pill off">출력 창 미연결</span>
@@ -137,10 +138,170 @@
         <kbd>←↑↓→</kbd> 선택 점 1px (<kbd>Shift</kbd> 10px) · <kbd>[</kbd> <kbd>]</kbd> 이전/다음 점<br>
         출력 창: 더블클릭 / <kbd>F</kbd> 전체화면
       </div>
+      <button style="width:100%;margin-top:8px" onclick="WBHelp.open('keys')">❓ 전체 사용법 · 문제 해결 보기</button>
     </div>
   </aside>
 </main>
 
+<dialog id="help" aria-labelledby="helpTitle">
+  <div class="hd">
+    <h2 id="helpTitle">WebBeam Mapper Pro 사용법</h2>
+    <button id="helpClose" aria-label="닫기">닫기 <kbd>Esc</kbd></button>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-t="start" class="on">① 시작하기</button>
+    <button role="tab" data-t="fit">② 화면 맞추기</button>
+    <button role="tab" data-t="media">③ 미디어 · 작품</button>
+    <button role="tab" data-t="adv">④ 고급 기능</button>
+    <button role="tab" data-t="show">⑤ 공연 전 점검</button>
+    <button role="tab" data-t="keys">⑥ 단축키 · 문제 해결</button>
+  </nav>
+  <div class="bd">
+    <section data-p="start">
+      <p class="lead">프로젝터 빛을 상자, 벽, 조형물 같은 실제 물체에 딱 맞게 비추는 도구입니다. <b>이 창(제어 창)</b>에서 조정하고, <b>출력 창</b>을 프로젝터 화면에 띄웁니다.</p>
+      <ol class="steps">
+        <li><b>프로젝터 연결</b> — 노트북에 프로젝터를 연결하고 Windows <kbd>Win</kbd>+<kbd>P</kbd> 에서 <b>확장</b>을 고릅니다.</li>
+        <li><b>출력 창 열기</b> — 위쪽 <span class="btn">출력 창 열기</span> 를 누릅니다. 팝업이 막히면 주소창 오른쪽 아이콘에서 허용하세요. 화면 위치 권한을 허용하면 프로젝터 화면으로 자동 이동합니다.</li>
+        <li><b>전체 화면</b> — 출력 창을 프로젝터 화면으로 끌어다 놓고 출력 창을 더블클릭하거나 <kbd>F</kbd>.</li>
+        <li><b>연결 확인</b> — 위쪽 표시가 <span class="ok">출력 창 연결됨 (가로×세로)</span> 이면 준비 완료입니다. 출력 창이 열리면 <b>테스트 패턴</b>이 자동으로 나옵니다.</li>
+        <li><b>바로 체험</b> — <span class="btn">🎬 작품 데모: 빛의 큐브</span> 를 누르면 상자 3면용 작품이 만들어집니다. <kbd>T</kbd> 로 테스트 패턴을 끄면 작품이 재생됩니다.</li>
+      </ol>
+      <p class="tip">💡 프로젝터가 없어도 출력 창을 일반 창으로 띄워 미리 연습할 수 있습니다. 모든 설정은 이 브라우저에 자동 저장됩니다.</p>
+    </section>
+
+    <section data-p="fit" hidden>
+      <h4>기본 개념: 슬라이스(레이어)</h4>
+      <p>슬라이스 하나 = 빛을 비출 면 하나입니다. 왼쪽 <span class="btn">＋ 추가</span> 로 늘리고, 목록 위쪽에 있을수록 앞에 그려집니다. 👁 로 숨기거나 보입니다.</p>
+      <h4>평면은 Corner Pin</h4>
+      <p>상자 면, 액자, 벽처럼 평평한 곳. 미리보기에서 <b>모서리 점 4개</b>를 끌어 실제 물체의 모서리에 맞춥니다. 출력 창을 보면서 맞추면 가장 정확합니다.</p>
+      <h4>곡면은 Mesh Warp</h4>
+      <p>기둥, 둥근 벽, 구겨진 천처럼 휘어진 곳. 오른쪽 <b>격자</b>에서 가로·세로 분할 수를 정하고 격자 점을 하나씩 끌어 맞춥니다. <b>소프트 선택 반경</b>을 키우면 주변 점이 함께 부드럽게 움직입니다. <kbd>M</kbd> 으로 두 모드를 전환합니다.</p>
+      <h4>미세 조정</h4>
+      <ul>
+        <li>점을 클릭해 선택한 뒤 <kbd>←↑↓→</kbd> 1픽셀, <kbd>Shift</kbd>+방향키 10픽셀 이동</li>
+        <li><kbd>[</kbd> <kbd>]</kbd> 로 이전/다음 점 선택</li>
+        <li>아래 상태 줄에 선택한 점의 출력 좌표(px)가 표시됩니다</li>
+        <li><kbd>T</kbd> 테스트 패턴(격자·원·색 막대)으로 비뚤어짐을 확인하세요. 원이 동그랗게, 격자가 반듯하게 보이면 성공입니다</li>
+      </ul>
+    </section>
+
+    <section data-p="media" hidden>
+      <h4>미디어 고르기 (오른쪽 <b>미디어</b>)</h4>
+      <table>
+        <tr><th>이미지 · 동영상</th><td><span class="btn">📁 파일 선택</span> 또는 미리보기에 파일을 끌어다 놓기. 여러 개를 놓으면 슬라이스가 자동으로 늘어납니다. 동영상은 <kbd>Space</kbd> 로 재생/정지.</td></tr>
+        <tr><th>텍스트 / 배너</th><td>문구를 쓰고 글자색·배경색을 고른 뒤 <span class="btn">텍스트 적용</span>.</td></tr>
+        <tr><th>단색</th><td>면 전체를 한 가지 색으로. 조명처럼 쓰거나 맞춤 확인용.</td></tr>
+        <tr><th>🎨 작품 (생성 아트)</th><td>움직이는 그래픽을 바로 만듭니다. 장면, 이 슬라이스가 맡을 면, 타이틀 문구를 고르세요.</td></tr>
+      </table>
+      <h4>작품 데모 「빛의 큐브」 만들기</h4>
+      <ol class="steps">
+        <li>책상 위에 상자를 두고 프로젝터를 <b>상자 모서리 쪽 비스듬히 위</b>에서 비춥니다 (윗면·왼쪽·오른쪽 3면이 보이게).</li>
+        <li><span class="btn">🎬 작품 데모: 빛의 큐브</span> → 슬라이스 3개(윗면/왼쪽 면/오른쪽 면)가 생깁니다. 기존 슬라이스는 지워지지 않고 숨김 처리됩니다.</li>
+        <li>슬라이스를 하나씩 골라 모서리 점 4개를 실제 상자 모서리에 맞춥니다. 세 면이 만나는 <b>앞 꼭짓점</b>부터 맞추면 쉽습니다.</li>
+        <li>타이틀 문구는 <b>미디어 → 타이틀 문구</b>에서 줄마다 윗면/왼쪽/오른쪽 순서로 바꾼 뒤 <span class="btn">작품 적용</span> (세 슬라이스 각각).</li>
+      </ol>
+      <p>쇼는 48초 반복: 네온 외곽선 → 빠져드는 상자(입체 착시) → 타일 웨이브 → 플라즈마 물결 → 별빛 비 → 타이틀. 세 면이 같은 좌표를 써서 빛이 면과 면 사이를 이어 흐릅니다. 벽 한 장에는 면을 <b>단일 화면</b>으로 고르세요.</p>
+      <p class="tip">💡 수업 활용: 학생이 문구를 정하고, 장면 순서를 이야기로 꾸미게 하면 빛·색·원근(입체 착시)을 함께 다룰 수 있습니다.</p>
+    </section>
+
+    <section data-p="adv" hidden>
+      <h4>다각형 블랙 마스크</h4>
+      <p><span class="btn">마스크 편집</span> 을 켜고 미리보기를 클릭해 점을 찍으면 다각형 <b>바깥</b>이 검게 가려집니다. 창문, 문, 사람 얼굴처럼 빛이 닿으면 안 되는 곳을 피할 때 씁니다. 드래그 = 이동, 더블클릭/우클릭 = 점 삭제, <b>페더링</b>으로 경계를 부드럽게.</p>
+      <h4>표시 조정</h4>
+      <p>슬라이스마다 투명도·밝기·대비를 따로 맞출 수 있습니다. 밝은 흰 면과 어두운 면의 밝기를 맞출 때 유용합니다.</p>
+      <h4>멀티 프로젝터 (엣지 블렌딩)</h4>
+      <ol class="steps">
+        <li>프로젝터 2~4대를 확장 화면으로 연결하고 출력 창을 모든 화면에 걸쳐 늘립니다.</li>
+        <li>큰 영상을 넣은 슬라이스를 고르고 대수·겹침을 정한 뒤 <span class="btn">현재 슬라이스 미디어를 가로로 분할</span>.</li>
+        <li>프로젝터별 슬라이스의 모서리를 각각 맞춥니다. 겹친 곳이 밝게 뜨면 <b>감마/곡선</b>을 조정합니다 (와이어프레임에서 주황 점선이 블렌드 구간).</li>
+      </ol>
+      <h4>저장과 불러오기</h4>
+      <p>설정은 이 브라우저에 자동 저장되고 새로고침해도 유지됩니다. 다른 컴퓨터로 옮길 때는 <span class="btn">JSON 저장</span> → <span class="btn">JSON 불러오기</span>. <b>이미지·영상 원본은 JSON에 들어가지 않으니</b> 옮긴 컴퓨터에서 파일을 다시 선택하세요. <span class="btn">전체 초기화</span> 는 모든 슬라이스를 지웁니다.</p>
+    </section>
+
+    <section data-p="show" hidden>
+      <h4>공연(발표) 직전 체크리스트</h4>
+      <ul class="check">
+        <li>출력 창이 프로젝터 화면에서 <b>전체 화면</b>(<kbd>F</kbd>)인가요?</li>
+        <li><kbd>T</kbd> 테스트 패턴을 껐나요? (위쪽 테스트 패턴 버튼이 꺼진 색)</li>
+        <li><kbd>G</kbd> 가이드를 숨겼나요? 숨기면 출력 창의 점선·번호·마우스 커서가 사라집니다.</li>
+        <li>동영상은 재생 중인가요? (<kbd>Space</kbd>)</li>
+        <li>노트북 전원 연결, <b>화면 꺼짐·절전 끄기</b>, 알림 끄기(방해 금지)</li>
+        <li>방을 최대한 어둡게, 물체는 <b>흰색·무광</b>일수록 선명합니다.</li>
+        <li>프로젝터나 물체가 움직였다면 <kbd>T</kbd> 를 켜고 모서리를 다시 맞춥니다.</li>
+        <li>완성한 설정은 <span class="btn">JSON 저장</span> 으로 백업해 두세요.</li>
+      </ul>
+      <p class="tip">🔒 학생 사진·영상을 비출 때는 공개 장소인지 확인하고, 얼굴이 나온 자료는 동의와 학교 지침에 맞게 사용하세요. 사진·영상은 서버로 올라가지 않고 이 컴퓨터 브라우저 안에서만 쓰입니다.</p>
+    </section>
+
+    <section data-p="keys" hidden>
+      <h4>단축키</h4>
+      <table class="keys">
+        <tr><td><kbd>T</kbd></td><td>테스트 패턴 켜기/끄기 (출력 창에서도 가능)</td></tr>
+        <tr><td><kbd>G</kbd></td><td>가이드(점선·번호) 숨김/표시</td></tr>
+        <tr><td><kbd>W</kbd></td><td>와이어프레임 (격자선) 켜기/끄기</td></tr>
+        <tr><td><kbd>M</kbd></td><td>Corner Pin ↔ Mesh Warp 전환</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>동영상·작품 재생/정지</td></tr>
+        <tr><td><kbd>←↑↓→</kbd> / <kbd>Shift</kbd></td><td>선택한 점 1px / 10px 이동</td></tr>
+        <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>이전 / 다음 점 선택</td></tr>
+        <tr><td><kbd>F</kbd> · 더블클릭</td><td>출력 창 전체 화면</td></tr>
+      </table>
+      <h4>문제 해결</h4>
+      <table>
+        <tr><th>출력 창이 안 열려요</th><td>주소창의 팝업 차단 아이콘에서 허용하거나, 새 탭에 <code>/output.html</code> 을 직접 여세요. 같은 브라우저라면 자동으로 연결됩니다.</td></tr>
+        <tr><th>"출력 창 미연결"</th><td>제어 창을 새로고침하면 열려 있는 출력 창을 다시 찾습니다. 두 창은 <b>같은 브라우저</b>여야 합니다.</td></tr>
+        <tr><th>작품이 안 보이고 격자 무늬만 나와요</th><td>테스트 패턴이 켜져 있습니다. <kbd>T</kbd> 를 누르세요.</td></tr>
+        <tr><th>영상이 멈춰 있어요</th><td><kbd>Space</kbd> 를 누르거나 출력 창을 한 번 클릭하세요 (브라우저 자동재생 제한).</td></tr>
+        <tr><th>새로고침했더니 영상이 사라졌어요</th><td>"파일을 다시 선택해야 합니다" 표시가 있으면 같은 파일을 다시 고르세요.</td></tr>
+        <tr><th>화면이 끊겨요</th><td>Chrome 설정 → 시스템 → <b>그래픽 가속 사용</b>을 켜고, 슬라이스·격자 수와 영상 해상도를 줄이세요.</td></tr>
+      </table>
+    </section>
+  </div>
+  <div class="ft"><label class="chk"><input type="checkbox" id="helpAuto"> 제어 창을 열 때마다 사용법 보기</label><span class="hint">언제든 위쪽 <b>❓ 사용법</b> 버튼으로 다시 볼 수 있습니다.</span></div>
+</dialog>
+<style>
+#help { width: min(860px, 94vw); max-height: 88vh; padding: 0; border: 1px solid #353b49; border-radius: 12px; background: #161920; color: #d8dce6; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+#help[open] { display: flex; flex-direction: column; }
+#help::backdrop { background: rgba(0,0,0,.6); }
+#help .hd { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 8px; }
+#help h2 { margin: 0; font-size: 18px; color: #fff; }
+#help .tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 18px 10px; border-bottom: 1px solid #2a2f3a; }
+#help .tabs button.on { background: #1d6f8f; border-color: #4cc9f0; color: #fff; }
+#help .bd { overflow-y: auto; padding: 6px 22px 16px; font-size: 14px; line-height: 1.65; }
+#help h4 { margin: 16px 0 4px; color: #4cc9f0; font-size: 14px; }
+#help p { margin: 6px 0; } #help .lead { font-size: 15px; margin-top: 12px; }
+#help ol.steps { padding-left: 22px; } #help ol.steps li, #help ul li { margin: 6px 0; }
+#help .btn { display: inline-block; padding: 0 7px; border: 1px solid #4cc9f0; border-radius: 5px; background: #1a2b36; color: #fff; font-size: 12.5px; white-space: nowrap; }
+#help .ok { color: #6ee7a0; background: #12452c; padding: 0 8px; border-radius: 99px; font-size: 12.5px; }
+#help .tip { background: #1b2430; border-left: 3px solid #4cc9f0; padding: 8px 12px; border-radius: 6px; margin-top: 12px; }
+#help table { border-collapse: collapse; width: 100%; margin: 6px 0; }
+#help th, #help td { border-bottom: 1px solid #262b36; padding: 7px 8px; text-align: left; vertical-align: top; }
+#help th { width: 190px; color: #fff; font-weight: 600; } #help table.keys td:first-child { width: 170px; white-space: nowrap; }
+#help ul.check { list-style: none; padding-left: 0; } #help ul.check li::before { content: "☐ "; color: #4cc9f0; }
+#help code { background: #0e1015; padding: 0 4px; border-radius: 4px; }
+#help kbd { font-size: 12px; }
+#help .ft { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 18px; border-top: 1px solid #2a2f3a; }
+#help .ft label { margin: 0; }
+#btnHelp { background: #3a3220; border-color: #e0b84c; color: #ffe08a; }
+</style>
+<script>
+(() => {
+  const d = document.getElementById('help'), KEY = 'webbeam-help-auto';
+  const tab = (t) => { d.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); d.querySelectorAll('section[data-p]').forEach((s) => (s.hidden = s.dataset.p !== t)); d.querySelector('.bd').scrollTop = 0; };
+  d.querySelectorAll('.tabs button').forEach((b) => (b.onclick = () => tab(b.dataset.t)));
+  const open = (t) => { if (t) tab(t); if (!d.open) d.showModal(); };
+  document.getElementById('btnHelp').onclick = () => open();
+  document.getElementById('helpClose').onclick = () => d.close();
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); }); // 바깥 클릭으로 닫기
+  d.addEventListener('keydown', (e) => e.stopPropagation()); // 도움말을 읽는 동안 W/G/T 등 단축키가 작동하지 않게
+  const auto = document.getElementById('helpAuto'), saved = localStorage.getItem(KEY);
+  auto.checked = saved === '1';
+  auto.onchange = () => localStorage.setItem(KEY, auto.checked ? '1' : '0');
+  if (saved === null) localStorage.setItem(KEY, '0'); // 처음 방문 시 한 번 자동 표시, 이후에는 체크했을 때만
+  if (saved !== '0') open('start');
+  window.WBHelp = { open };
+})();
+</script>
 <script src="js/art.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/app.js"></script>
