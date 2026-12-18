@@ -58,18 +58,22 @@
   function setConnected(v) { connected = v; const p = $('link'); p.className = 'pill ' + (v ? 'on' : 'off'); p.textContent = v ? `출력 창 연결됨 (${state.output.w}×${state.output.h})` : '출력 창 미연결'; }
   setInterval(() => { if (outWin && outWin.closed) { outWin = null; link.peer = null; setConnected(false); } if (connected && state.playing) sendSync(); }, 1500);
 
-  $('btnOpen').onclick = async () => {
+  $('btnOpen').onclick = () => {
     if (outWin && !outWin.closed) { outWin.focus(); return; }
-    let feat = 'width=1280,height=720';
-    try { // 확장 디스플레이가 있으면 보조 모니터(프로젝터)에 열기
-      if (window.screen.isExtended && window.getScreenDetails) {
-        const d = await window.getScreenDetails(), sc = d.screens.find((x) => x !== d.currentScreen) || d.currentScreen;
-        feat = `left=${sc.availLeft},top=${sc.availTop},width=${sc.availWidth},height=${sc.availHeight}`;
-      }
-    } catch (e) {}
-    outWin = window.open('output.html', 'webbeam-output', feat);
+    // 클릭 직후 동기적으로 먼저 연다 (await 뒤에 열면 팝업 차단/권한창 대기로 안 열릴 수 있음)
+    outWin = window.open('output.html', 'webbeam-output', 'popup,width=1280,height=720');
     link.peer = outWin;
+    if (!outWin) { flash('팝업이 차단되었습니다. 주소창의 팝업 차단 아이콘에서 허용하거나, output.html 을 새 탭으로 여세요.'); return; }
+    placeOnSecondary(outWin);
   };
+  async function placeOnSecondary(w) { // 확장 디스플레이가 있으면 보조 모니터(프로젝터)로 이동 (권한 허용 시)
+    try {
+      if (!(window.screen.isExtended && window.getScreenDetails)) return;
+      const d = await window.getScreenDetails(), sc = d.screens.find((x) => x !== d.currentScreen);
+      if (!sc || w.closed) return;
+      w.moveTo(sc.availLeft, sc.availTop); w.resizeTo(sc.availWidth, sc.availHeight);
+    } catch (e) { /* 권한 거부 시 그대로 둠: 창을 직접 프로젝터 화면으로 끌어다 놓으세요 */ }
+  }
 
   /* ---------------- 명령 / 단축키 ---------------- */
   function doCmd(c) {
