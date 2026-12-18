@@ -306,6 +306,7 @@
   $('mModelLib').innerHTML = '<option value="file">📁 내 GLB 파일 (Tripo에서 내보낸 파일)</option>' + WBModel.LIBRARY.map(([v, l]) => '<option value="' + v + '">Tripo 예시: ' + l + '</option>').join('');
   function modelFromUI(s) {
     const lib = $('mModelLib').value, o = { type: 'model', view: $('mModelView').value, spin: +$('mModelSpin').value, label: $('mModelLabel').value };
+    if (s && s.media.type === 'model' && s.media.aspect) o.aspect = s.media.aspect; // 세로 패널 등 화면 비율 유지
     if (lib !== 'file') return Object.assign(o, { lib, url: 'models/' + lib + '.glb', name: lib + '.glb' });
     if (s && s.media.type === 'model' && !s.media.url && blobs.get(s.id)) return Object.assign(o, { name: s.media.name });
     return null; // 파일을 새로 골라야 함
@@ -341,11 +342,12 @@
       return [['별자리 왼쪽 벽', 'cl', [[0.1, 0.08], [0.5, 0.16], [0.5, 0.84], [0.1, 0.92]], 'stars'], ['별자리 오른쪽 벽', 'cr', [[0.5, 0.16], [0.9, 0.08], [0.9, 0.92], [0.5, 0.84]], 'stars']];
     }
     // Tripo 3D 역사 유물 (models/ 폴더의 GLB)
-    const M3 = (lib, view, spin, label) => ({ type: 'model', lib, url: 'models/' + lib + '.glb', name: lib + '.glb', view, spin, label });
+    const M3 = (lib, view, spin, label, aspect) => Object.assign({ type: 'model', lib, url: 'models/' + lib + '.glb', name: lib + '.glb', view, spin, label }, aspect ? { aspect } : {});
     const FULL = [[0.08, 0.1], [0.92, 0.1], [0.92, 0.9], [0.08, 0.9]];
     if (kind === 'heritage3d') { // 세 폭 패널마다 유물 하나씩 (물의 순환과 같은 배치)
       const ph = 0.66, pw = Math.min(0.29, (ph * H * 0.75) / W), gap = 0.03, x0 = 0.5 - (3 * pw + 2 * gap) / 2, y0 = 0.17;
-      const items = [['첨성대', M3('cheomseongdae', 'stage', 0.3, '첨성대 · 신라')], ['고려청자 상감 매병', M3('celadon-maebyeong', 'stage', 0.35, '청자 상감 매병 · 고려')], ['성덕대왕신종', M3('seongdeok-bell', 'stage', 0.3, '성덕대왕신종 · 통일신라')]];
+      const asp = +((pw * W) / (ph * H)).toFixed(3); // 세로 판 비율로 그려야 유물이 늘어나 보이지 않음
+      const items = [['첨성대', M3('cheomseongdae', 'stage', 0.3, '첨성대 · 신라', asp)], ['고려청자 상감 매병', M3('celadon-maebyeong', 'stage', 0.35, '청자 상감 매병 · 고려', asp)], ['성덕대왕신종', M3('seongdeok-bell', 'stage', 0.3, '성덕대왕신종 · 통일신라', asp)]];
       return items.map(([nm, md], i) => { const x = x0 + i * (pw + gap); return ['유산 3D 전시 ' + (i + 1) + ': ' + nm, 'flat', [[x, y0], [x + pw, y0], [x + pw, y0 + ph], [x, y0 + ph]], md]; });
     }
     if (kind === 'cheom3d') return [['Tripo 3D 전시: 첨성대', 'flat', FULL, M3('cheomseongdae', 'stage', 0.3, '첨성대 · 신라의 천문대')]];

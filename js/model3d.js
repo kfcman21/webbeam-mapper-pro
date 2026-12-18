@@ -18,12 +18,15 @@ const WBModel = (() => {
 
   function create(media, blob) {
     const holo = media.view === 'holo';
-    const out = document.createElement('canvas'); out.width = holo ? 1080 : 1280; out.height = holo ? 1080 : 720;
+    // aspect(가로/세로)가 있으면 그 비율로 그린다: 세로 패널에 16:9 화면을 넣으면 모델이 길쭉하게 늘어나 보이기 때문
+    const asp = !holo && +media.aspect > 0.2 && +media.aspect < 5 ? +media.aspect : 0;
+    const out = document.createElement('canvas');
+    if (holo) { out.width = 1080; out.height = 1080; } else if (asp) { out.height = asp < 1 ? 1000 : Math.round(1000 / asp); out.width = asp < 1 ? Math.round(1000 * asp) : 1000; } else { out.width = 1280; out.height = 720; }
     const g = out.getContext('2d'), st = { ready: false, err: '', disposed: false };
     let R = null;
     (async () => {
       const L = await lib(); if (st.disposed) return;
-      const { THREE } = L, vw = holo ? 360 : 1280, vh = holo ? 360 : 720;
+      const { THREE } = L, vw = holo ? 360 : out.width, vh = holo ? 360 : out.height;
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
       renderer.setPixelRatio(1); renderer.setSize(vw, vh, false); renderer.setClearColor(0x000000, 0);
       renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
@@ -68,7 +71,7 @@ const WBModel = (() => {
         if (!holo) {
           pivot.rotation.y = ang; pivot.position.y = Math.sin(t * 1.1) * 0.03;
           renderer.render(scene, camera); g.drawImage(renderer.domElement, 0, 0, W, H);
-          if (media.label) text(media.label, H * 0.93, Math.round(H * 0.05), '#ffffff');
+          if (media.label) text(media.label, H * 0.93, Math.round(Math.min(H * 0.05, (W * 0.92) / Math.max(media.label.length, 1))), '#ffffff');
           return;
         }
         // 홀로그램 피라미드: 4방향 화면, 머리 쪽이 바깥을 향하게 (가운데 표시에 피라미드 꼭지를 놓음)
