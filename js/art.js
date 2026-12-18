@@ -19,6 +19,10 @@ const WBArt = (() => {
     ['stars', '북쪽 하늘 별자리 (교실 모서리 두 벽)'],
     ['tree', '사계절 나무 (벽 한 면 · 48초 반복)'],
     ['ocean', '바다 속 빛 (벽 한 면)'],
+    ['cheom', '역사 · 첨성대 (신라 천문대 · 40초)'],
+    ['hunmin', '역사 · 훈민정음 (글자를 만든 원리 · 48초)'],
+    ['celadon', '역사 · 고려청자 상감 (만드는 과정 · 40초)'],
+    ['bell', '역사 · 성덕대왕신종 (맥놀이 · 36초)'],
   ];
   const FACES = [['top', '큐브 윗면'], ['left', '큐브 왼쪽 면'], ['right', '큐브 오른쪽 면'], ['flat', '단일 화면 (벽·스크린)'],
     ['p0', '세 폭 패널 ① 왼쪽'], ['p1', '세 폭 패널 ② 가운데'], ['p2', '세 폭 패널 ③ 오른쪽'], ['cl', '모서리 두 벽: 왼쪽 벽'], ['cr', '모서리 두 벽: 오른쪽 벽']];
@@ -567,7 +571,382 @@ const WBArt = (() => {
     if (ttl && ttl !== DEFAULT_TITLE) caption(g, ttl.replace(/\n/g, ' '), W / 2, H * 0.06, H * 0.07, W * 0.8, 0.9, 900);
   }
 
-  const WORKS = { water, stars, tree, ocean };
+
+  /* ================= 수업 연계: 역사 유물 (사회·국어·과학·미술) ================= */
+  function plaque(g, W, H, name, era, steps, T) {
+    const x0 = W * 0.6, w = W * 0.36, k = H / 720;
+    caption(g, name, x0, H * 0.08, 50 * k, w, 1, 900, '#fff3d6', 'left');
+    const nh = wrapLines(g, name, 50 * k, w);
+    caption(g, era, x0, H * 0.08 + nh * 50 * k * 1.28 + 4 * k, 20 * k, w, 0.9, 700, '#e4cf9f', 'left');
+    const dy0 = H * 0.08 + nh * 50 * k * 1.28 + 40 * k;
+    g.save(); g.globalAlpha = 0.7; g.fillStyle = '#d9b46a'; g.fillRect(x0, dy0, w * 0.25, 3 * k); g.restore();
+    steps.forEach(([a, b, head, body], i) => {
+      const al = clamp01(Math.min((T - a) / 0.8, (b - T) / 0.8));
+      g.save(); g.globalAlpha = al > 0.5 ? 1 : 0.35; g.fillStyle = al > 0.5 ? '#ffd76a' : '#8b8b8b';
+      g.beginPath(); g.arc(x0 + 8 * k + i * 22 * k, dy0 + 24 * k, 6 * k, 0, TAU); g.fill(); g.restore();
+      if (al <= 0.01) return;
+      const sl = (1 - ease(clamp01((T - a) / 0.8))) * 18 * k, y = dy0 + 50 * k + sl;
+      const hh = caption(g, head, x0, y, 32 * k, w, al, 900, '#ffe9a8', 'left');
+      caption(g, body, x0, y + hh + 6 * k, 23 * k, w, al, 700, '#ffffff', 'left');
+    });
+  }
+  function wrapLines(g, txt, size, maxW) { g.save(); g.font = '900 ' + Math.round(size) + 'px ' + FONT; const n = wrapText(g, txt, maxW).length; g.restore(); return n; }
+  function loopFade(g, W, H, T, L) { const f = Math.min(1, T / 0.6, (L - T) / 0.8); if (f < 1) { g.save(); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = 'rgba(0,0,0,' + (1 - f) + ')'; g.fillRect(0, 0, W, H); g.restore(); } }
+  const pa = (T, a, b, d = 0.7) => clamp01(Math.min((T - a) / d, (b - T) / d));
+  function label(g, txt, x0, y0, x1, y1, a, k) { // 부품 이름표 + 지시선
+    if (a <= 0.01) return;
+    g.save(); g.globalAlpha = a; g.strokeStyle = 'rgba(255,233,168,0.9)'; g.lineWidth = 2 * k; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    g.fillStyle = '#ffe9a8'; g.beginPath(); g.arc(x0, y0, 4 * k, 0, TAU); g.fill(); g.restore();
+    caption(g, txt, x1 + (x1 >= x0 ? 6 : -6) * k, y1 - 13 * k, 22 * k, 300 * k, a, 800, '#ffe9a8', x1 >= x0 ? 'left' : 'right');
+  }
+
+  /* ---------- 작품 E: 첨성대 (신라 천문대 · 40초 반복) ---------- */
+  const CS_STARS = Array.from({ length: 320 }, (_, k) => ({ r: Math.sqrt(rnd(k, 101)), a: rnd(k, 102) * TAU, s: 0.6 + rnd(k, 103) * rnd(k, 103) * 2.2, ph: rnd(k, 104) * TAU }));
+  function cheom(g, W, H, t, m) {
+    const T = ((t % 40) + 40) % 40, k = H / 720;
+    const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, hsl(232, 60, 7)); sky.addColorStop(0.65, hsl(248, 45, 16)); sky.addColorStop(1, hsl(285, 40, 24));
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    // 별과 별 자취 (북극성 중심으로 회전)
+    const pole = [W * 0.16, H * 0.1], rot = (t * TAU) / 150, trail = pa(T, 21, 31.5, 1.5) * 0.55;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const s of CS_STARS) {
+      const rr = s.r * W * 0.8, a = s.a + rot, x = pole[0] + Math.cos(a) * rr, y = pole[1] + Math.sin(a) * rr;
+      if (x < -20 || x > W * 0.58 || y < -20 || y > H * 0.86) continue;
+      if (trail > 0.01) { g.strokeStyle = hsl(210, 80, 80, trail * 0.5); g.lineWidth = s.s * k * 0.8; g.beginPath(); g.arc(pole[0], pole[1], rr, a - 0.45, a); g.stroke(); }
+      g.fillStyle = hsl(50, 70, 90, 0.5 + 0.5 * Math.sin(t * 2.2 + s.ph)); g.beginPath(); g.arc(x, y, s.s * k, 0, TAU); g.fill();
+    }
+    const pg = g.createRadialGradient(pole[0], pole[1], 0, pole[0], pole[1], 26 * k); pg.addColorStop(0, 'rgba(255,250,220,0.95)'); pg.addColorStop(1, 'rgba(255,250,220,0)');
+    g.fillStyle = pg; g.fillRect(pole[0] - 30 * k, pole[1] - 30 * k, 60 * k, 60 * k);
+    g.restore();
+    // 땅과 고분
+    const gy = H * 0.88;
+    g.fillStyle = hsl(250, 30, 7);
+    [[0.04, 0.11, 0.075], [0.47, 0.12, 0.06]].forEach(([x, rw, rh]) => { g.beginPath(); g.ellipse(W * x, gy, W * rw, H * rh, 0, Math.PI, TAU); g.fill(); });
+    g.fillRect(0, gy, W, H - gy);
+    // 첨성대
+    const cx = W * 0.3, R0 = H * 0.115, ch = H * 0.0205, plH = H * 0.024;
+    const rad = (i) => R0 * (0.6 + 0.4 * Math.pow(1 - i / 26, 1.7));
+    const cy = (i) => gy - 2 * plH - (i + 1) * ch;
+    const show = (i) => clamp01((T - (0.6 + i * 0.36)) / 0.3);
+    const stone = (x0, x1) => { const lg = g.createLinearGradient(x0, 0, x1, 0); lg.addColorStop(0, hsl(35, 12, 20)); lg.addColorStop(0.33, hsl(38, 20, 64)); lg.addColorStop(0.62, hsl(36, 15, 46)); lg.addColorStop(1, hsl(30, 12, 16)); return lg; };
+    // 기단 (네모난 두 단)
+    [[1.5, 0], [1.32, 1]].forEach(([hw, j]) => {
+      const y = gy - (j + 1) * plH; g.fillStyle = stone(cx - R0 * hw, cx + R0 * hw); g.fillRect(cx - R0 * hw, y, 2 * R0 * hw, plH);
+      g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 1.5 * k; g.strokeRect(cx - R0 * hw, y, 2 * R0 * hw, plH);
+    });
+    let built = 0;
+    for (let i = 0; i < 27; i++) {
+      const a = show(i); if (a <= 0) break; built = i + 1;
+      const r = rad(i), y = cy(i) - (1 - a) * 30 * k;
+      g.save(); g.globalAlpha = a; g.fillStyle = stone(cx - r, cx + r); g.fillRect(cx - r, y, 2 * r, ch + 0.5);
+      g.strokeStyle = 'rgba(20,15,10,0.6)'; g.lineWidth = 1.2 * k; g.beginPath(); g.moveTo(cx - r, y + ch); g.lineTo(cx + r, y + ch);
+      for (let j = 0; j < 9; j++) { const ph = ((j + (i % 2) * 0.5) / 9) * Math.PI, x = cx - r * Math.cos(ph); g.moveTo(x, y); g.lineTo(x, y + ch); }
+      g.stroke(); g.restore();
+    }
+    // 창 (13~15단)
+    const winA = show(14), wr = rad(13) * 0.42, wy0 = cy(14), wy1 = cy(12) + ch;
+    if (winA > 0) {
+      g.fillStyle = 'rgba(12,8,6,' + winA + ')'; g.fillRect(cx - wr / 2, wy0, wr, wy1 - wy0);
+      const wl = pa(T, 12, 21.5, 1);
+      if (wl > 0.01) { g.save(); g.globalCompositeOperation = 'lighter'; const wg = g.createRadialGradient(cx, (wy0 + wy1) / 2, 0, cx, (wy0 + wy1) / 2, wr * 2.2); wg.addColorStop(0, hsl(40, 100, 70, 0.9 * wl)); wg.addColorStop(1, hsl(30, 100, 50, 0)); g.fillStyle = wg; g.fillRect(cx - wr * 2.2, wy0 - wr * 2, wr * 4.4, wr * 4 + (wy1 - wy0)); g.restore(); }
+    }
+    // 정자석 (井 모양 꼭대기 돌)
+    const topA = clamp01((T - 10.6) / 0.6);
+    if (topA > 0) {
+      const rt = rad(26) * 1.12, ty = cy(26);
+      g.save(); g.globalAlpha = topA;
+      for (let j = 0; j < 2; j++) { const y = ty - (j + 1) * ch * 0.95; g.fillStyle = stone(cx - rt, cx + rt); g.fillRect(cx - rt, y, 2 * rt, ch * 0.95); g.fillStyle = hsl(36, 15, 40); g.fillRect(cx - rt * 1.18, y + ch * 0.2, rt * 0.2, ch * 0.55); g.fillRect(cx + rt * 0.98, y + ch * 0.2, rt * 0.2, ch * 0.55); }
+      g.restore();
+      const tl = pa(T, 21, 31.5, 1);
+      if (tl > 0.01) {
+        glow(g, () => { g.beginPath(); g.rect(cx - rt * 1.2, ty - 2 * ch * 0.95, rt * 2.4, 2 * ch * 0.95); }, 45, 2.5 * k, tl);
+        g.save(); g.setLineDash([8 * k, 10 * k]); g.lineDashOffset = -t * 30; g.strokeStyle = hsl(50, 100, 80, 0.7 * tl); g.lineWidth = 2 * k;
+        g.beginPath(); g.moveTo(cx, ty - 2 * ch); g.lineTo(pole[0], pole[1] + 20 * k); g.stroke(); g.restore();
+      }
+    }
+    // ① 단 수 세기
+    if (T < 12.5 && built > 0) { const i = built - 1; label(g, built + '단', cx + rad(i), cy(i) + ch / 2, cx + rad(i) + 70 * k, cy(i) - 10 * k, pa(T, 0.5, 12.5), k); }
+    label(g, '창 (13~15단)', cx + wr / 2, (wy0 + wy1) / 2, cx + R0 * 1.25, (wy0 + wy1) / 2 - 40 * k, pa(T, 12.5, 21), k);
+    label(g, '정자석 (井)', cx + rad(26) * 1.2, cy(26) - ch, cx + R0 * 1.15, cy(26) - 50 * k, pa(T, 21.5, 31), k);
+    // ④ 전체 윤곽 빛
+    const ol = pa(T, 31, 40, 1.2);
+    if (ol > 0.01) glow(g, () => { g.beginPath(); g.moveTo(cx - R0 * 1.5, gy); for (let i = 0; i <= 26; i++) g.lineTo(cx - rad(i), cy(i) + ch); g.lineTo(cx - rad(26), cy(26)); g.moveTo(cx + R0 * 1.5, gy); for (let i = 0; i <= 26; i++) g.lineTo(cx + rad(i), cy(i) + ch); g.lineTo(cx + rad(26), cy(26)); }, 200, 2.5 * k, ol * (0.6 + 0.4 * Math.sin(t * 3)));
+    plaque(g, W, H, '첨성대', '신라 · 7세기 · 경북 경주 · 국보', [
+      [0.3, 12, '① 돌을 쌓아 올린 탑', '둥글게 다듬은 돌을 27단으로 쌓았어요. 아래는 넓고 위로 갈수록 좁아져요.'],
+      [12, 21, '② 남쪽으로 난 창', '가운데쯤(13~15단)에 네모난 창이 있어요. 이 창으로 사람이 안으로 드나들었을 것으로 짐작해요.'],
+      [21, 31, '③ 하늘을 살핀 곳', '꼭대기에 우물 정(井) 자 모양 돌이 얹혀 있어요. 여기서 별과 하늘의 움직임을 살폈을 것으로 봐요.'],
+      [31, 39.6, '④ 오래된 천문대', '신라 선덕여왕 때 세웠어요. 높이 약 9m, 돌 360여 개. 동양에서 가장 오래된 천문대로 알려져 있어요.'],
+    ], T);
+    loopFade(g, W, H, T, 40);
+  }
+
+  /* ---------- 작품 F: 훈민정음 (글자를 만든 원리 · 48초 반복) ---------- */
+  const FIBER = Array.from({ length: 260 }, (_, k) => [rnd(k, 111), rnd(k, 112), rnd(k, 113) * TAU, 4 + rnd(k, 114) * 16]);
+  function ink(g, txt, x, y, size, a, color = '#1e1a16', align = 'center', weight = 900) {
+    if (a <= 0.01) return; g.save(); g.globalAlpha = Math.min(1, a); g.fillStyle = color; g.font = weight + ' ' + Math.round(size) + 'px ' + FONT; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(txt, x, y); g.restore();
+  }
+  function inkWrap(g, txt, x, y, size, maxW, a, color = '#3a302a', weight = 700) {
+    if (a <= 0.01) return; g.save(); g.font = weight + ' ' + Math.round(size) + 'px ' + FONT; const ls = wrapText(g, txt, maxW); g.restore();
+    ls.forEach((l, i) => ink(g, l, x, y + i * size * 1.3, size, a, color, 'center', weight));
+  }
+  function glyph(g, ch, x, y, size, p, color = '#1e1a16') { // 위에서 아래로 붓이 지나가듯 드러남
+    if (p <= 0.01) return; g.save(); g.beginPath(); g.rect(x - size, y - size * 0.62, size * 2, size * 1.24 * ease(p)); g.clip(); ink(g, ch, x, y, size, 1, color); g.restore();
+  }
+  function mouth(g, x, y, s, kind, hl, t) { // 발음 기관 옆모습 (오른쪽이 입술)
+    const P = (u, v) => [x + u * s, y + v * s];
+    g.save(); g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = Math.max(1.5, s * 0.018); g.strokeStyle = '#4a3b30';
+    const path = (pts) => { g.beginPath(); pts.forEach(([u, v], i) => (i ? g.lineTo(...P(u, v)) : g.moveTo(...P(u, v)))); };
+    path([[0.5, 0.02], [0.72, 0.08], [0.95, 0.24], [0.86, 0.31], [0.94, 0.4]]); g.stroke();
+    const lipLow = kind === 'm' ? 0.43 : 0.52;
+    path([[0.94, lipLow], [0.88, 0.72], [0.7, 0.82], [0.56, 0.88], [0.56, 1]]); g.stroke();
+    path([[0.8, 0.38], [0.62, 0.27], [0.44, 0.27], [0.33, 0.33]]); g.stroke();
+    path([[0.2, 0.22], [0.2, 1]]); g.stroke();
+    g.fillStyle = '#fffdf6'; g.strokeStyle = '#4a3b30';
+    [[0.78, 0.37, 0.06, 0.06], [0.78, 0.5, 0.06, 0.05]].forEach(([u, v, w, h]) => { g.beginPath(); g.rect(...P(u, v), w * s, h * s); g.fill(); g.stroke(); });
+    const T0 = { g: [[0.3, 0.98], [0.26, 0.6], [0.28, 0.34], [0.38, 0.33], [0.55, 0.38], [0.72, 0.5], [0.77, 0.54], [0.73, 0.6], [0.55, 0.64], [0.44, 0.72], [0.42, 0.98]],
+      n: [[0.3, 0.98], [0.28, 0.62], [0.4, 0.52], [0.56, 0.52], [0.7, 0.47], [0.79, 0.41], [0.76, 0.5], [0.6, 0.62], [0.47, 0.7], [0.42, 0.98]],
+      r: [[0.3, 0.98], [0.28, 0.6], [0.4, 0.47], [0.56, 0.47], [0.7, 0.5], [0.77, 0.54], [0.73, 0.6], [0.55, 0.64], [0.44, 0.72], [0.42, 0.98]] };
+    const tp = T0[kind === 'g' || kind === 'n' ? kind : 'r'];
+    g.fillStyle = 'rgba(214,112,112,0.85)'; g.beginPath(); tp.forEach(([u, v], i) => (i ? g.lineTo(...P(u, v)) : g.moveTo(...P(u, v)))); g.closePath(); g.fill(); g.stroke();
+    const HL = { g: [0.33, 0.34], n: [0.79, 0.41], m: [0.94, 0.43], s: [0.81, 0.45], o: [0.2, 0.7] }[kind];
+    if (hl > 0.01) { const [hx, hy] = P(...HL), rr = s * (0.1 + 0.02 * Math.sin(t * 5)); g.globalAlpha = hl; g.strokeStyle = '#d0342c'; g.lineWidth = s * 0.025; g.beginPath(); g.arc(hx, hy, rr, 0, TAU); g.stroke(); }
+    g.restore();
+  }
+  function hunmin(g, W, H, t, m) {
+    const T = ((t % 48) + 48) % 48, k = H / 720;
+    g.fillStyle = hsl(42, 45, 85); g.fillRect(0, 0, W, H);
+    g.save(); g.strokeStyle = 'rgba(150,120,80,0.18)'; g.lineWidth = 1;
+    for (const [u, v, a, l] of FIBER) { const x = u * W, y = v * H; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l * k, y + Math.sin(a) * l * k); g.stroke(); }
+    g.strokeStyle = hsl(5, 55, 42); g.lineWidth = 4 * k; g.strokeRect(W * 0.025, H * 0.04, W * 0.95, H * 0.92); g.lineWidth = 1.5 * k; g.strokeRect(W * 0.033, H * 0.055, W * 0.934, H * 0.89);
+    g.restore();
+    ink(g, '훈민정음', W * 0.5, H * 0.12, 46 * k, 1, '#1e1a16');
+    ink(g, '백성을 가르치는 바른 소리 · 세종 1443년 창제, 1446년 반포', W * 0.5, H * 0.185, 20 * k, 0.8, '#6b2a20', 'center', 700);
+    // A. 자음 기본자 다섯 (0~21초)
+    const A = pa(T, 0, 21);
+    if (A > 0.01) {
+      const L = [['ㄱ', 'g', '어금닛소리', '혀뿌리가 목구멍을 막는 모양'], ['ㄴ', 'n', '혓소리', '혀끝이 윗잇몸에 닿는 모양'], ['ㅁ', 'm', '입술소리', '입의 모양'], ['ㅅ', 's', '잇소리', '이의 모양'], ['ㅇ', 'o', '목구멍소리', '목구멍의 모양']];
+      const cw = W * 0.17, gap = W * 0.012, x0 = W * 0.5 - (5 * cw + 4 * gap) / 2;
+      L.forEach(([c, kind, nm, ds], i) => {
+        const st = 0.8 + i * 3.4, a = A * clamp01((T - st) / 0.6), x = x0 + i * (cw + gap) + cw / 2; if (a <= 0.01) return;
+        g.save(); g.globalAlpha = a; g.fillStyle = 'rgba(255,253,244,0.75)'; g.fillRect(x - cw / 2, H * 0.24, cw, H * 0.62); g.strokeStyle = 'rgba(120,80,50,0.35)'; g.lineWidth = 1.5 * k; g.strokeRect(x - cw / 2, H * 0.24, cw, H * 0.62);
+        mouth(g, x - cw * 0.36, H * 0.26, cw * 0.72, kind, clamp01((T - st - 0.6) / 0.5), t); g.restore();
+        glyph(g, c, x, H * 0.585, 88 * k, A * clamp01((T - st - 1.2) / 1.2), '#1e1a16');
+        ink(g, nm, x, H * 0.695, 21 * k, a, '#6b2a20');
+        inkWrap(g, ds, x, H * 0.75, 17 * k, cw * 0.88, a);
+      });
+      ink(g, '자음의 기본 글자는 소리 낼 때 발음 기관의 모양을 본떠 만들었어요.', W * 0.5, H * 0.925, 20 * k, A * clamp01((T - 17) / 1), '#1e1a16', 'center', 800);
+    }
+    // B. 모음 천지인 (21~34초)
+    const B = pa(T, 21, 34);
+    if (B > 0.01) {
+      const cols = [[0.22, '하늘', '둥근 하늘을 본뜬 ·'], [0.5, '땅', '평평한 땅을 본뜬 ㅡ'], [0.78, '사람', '서 있는 사람을 본뜬 ㅣ']], gy = H * 0.5;
+      cols.forEach(([u, nm, ds], i) => {
+        const a = B * clamp01((T - 21.5 - i * 1.6) / 0.7), x = W * u; if (a <= 0.01) return;
+        g.save(); g.globalAlpha = a * 0.35;
+        if (i === 0) { const sg = g.createRadialGradient(x, gy - 40 * k, 0, x, gy - 40 * k, 110 * k); sg.addColorStop(0, hsl(205, 70, 60)); sg.addColorStop(1, 'rgba(120,170,220,0)'); g.fillStyle = sg; g.fillRect(x - 120 * k, gy - 160 * k, 240 * k, 240 * k); }
+        if (i === 1) { g.fillStyle = hsl(95, 35, 45); g.fillRect(x - 130 * k, gy + 30 * k, 260 * k, 40 * k); }
+        if (i === 2) { g.strokeStyle = '#6b4a30'; g.lineWidth = 6 * k; g.lineCap = 'round'; g.beginPath(); g.arc(x + 60 * k, gy - 95 * k, 16 * k, 0, TAU); g.moveTo(x + 60 * k, gy - 78 * k); g.lineTo(x + 60 * k, gy); g.moveTo(x + 60 * k, gy - 55 * k); g.lineTo(x + 35 * k, gy - 25 * k); g.moveTo(x + 60 * k, gy - 55 * k); g.lineTo(x + 85 * k, gy - 25 * k); g.moveTo(x + 60 * k, gy); g.lineTo(x + 45 * k, gy + 50 * k); g.moveTo(x + 60 * k, gy); g.lineTo(x + 75 * k, gy + 50 * k); g.stroke(); }
+        g.restore();
+        g.save(); g.globalAlpha = a; g.fillStyle = '#1e1a16';
+        if (i === 0) { g.beginPath(); g.arc(x, gy - 10 * k, 22 * k * ease(a), 0, TAU); g.fill(); }
+        if (i === 1) g.fillRect(x - 90 * k * ease(a), gy - 12 * k, 180 * k * ease(a), 24 * k);
+        if (i === 2) g.fillRect(x - 12 * k, gy - 100 * k * ease(a) - 10 * k, 24 * k, 200 * k * ease(a));
+        g.restore();
+        ink(g, nm, x, H * 0.27, 34 * k, a, '#6b2a20');
+        ink(g, ds, x, H * 0.72, 21 * k, a, '#1e1a16', 'center', 800);
+      });
+      const cb = B * clamp01((T - 27.5) / 0.8);
+      if (cb > 0.01) {
+        const y = H * 0.84, s = 38 * k;
+        const dot = (x) => { g.save(); g.globalAlpha = cb; g.fillStyle = '#1e1a16'; g.beginPath(); g.arc(x, y, 8 * k, 0, TAU); g.fill(); g.restore(); };
+        ink(g, 'ㅣ', W * 0.2, y, s, cb); ink(g, '+', W * 0.25, y, s * 0.8, cb); dot(W * 0.3); ink(g, '=', W * 0.35, y, s * 0.8, cb, '#b0281e'); ink(g, 'ㅏ', W * 0.4, y, s, cb, '#b0281e');
+        dot(W * 0.6); ink(g, '+', W * 0.65, y, s * 0.8, cb); ink(g, 'ㅡ', W * 0.7, y, s, cb); ink(g, '=', W * 0.75, y, s * 0.8, cb, '#b0281e'); ink(g, 'ㅗ', W * 0.8, y, s, cb, '#b0281e');
+        ink(g, '세 글자를 합쳐 여러 모음을 만들어요', W * 0.5, H * 0.925, 20 * k, cb, '#1e1a16', 'center', 800);
+      }
+    }
+    // C. 가획: 소리가 세지면 획을 더함 (34~47.5초)
+    const C = pa(T, 34, 47.6);
+    if (C > 0.01) {
+      const rows = [['ㄱ', 'ㅋ'], ['ㄴ', 'ㄷ', 'ㅌ'], ['ㅁ', 'ㅂ', 'ㅍ'], ['ㅅ', 'ㅈ', 'ㅊ'], ['ㅇ', 'ㅎ']], s = 52 * k;
+      rows.forEach((row, r) => {
+        const y = H * (0.3 + r * 0.128);
+        row.forEach((c, j) => {
+          const a = C * clamp01((T - 34.5 - r * 1.1 - j * 0.9) / 0.7), x = W * (0.12 + j * 0.15);
+          glyph(g, c, x, y, s, a, j ? '#b0281e' : '#1e1a16');
+          if (j) arrow2(g, x - W * 0.105, y, x - W * 0.045, y, k, a);
+        });
+      });
+      const tx = W * 0.72;
+      ink(g, '획 더하기 (가획)', tx, H * 0.34, 34 * k, C, '#6b2a20');
+      inkWrap(g, '소리가 더 세게 나면 기본 글자에 획을 하나씩 더해 새 글자를 만들었어요.', tx, H * 0.45, 23 * k, W * 0.4, C * clamp01((T - 36) / 0.8), '#1e1a16', 800);
+      inkWrap(g, '그래서 비슷한 소리는 비슷한 모양을 가져요. 적은 글자로 많은 소리를 적을 수 있는 과학적인 글자예요.', tx, H * 0.62, 20 * k, W * 0.4, C * clamp01((T - 39) / 0.8), '#3a302a', 700);
+    }
+  }
+  function arrow2(g, x0, y, x1, y1, k, a) {
+    if (a <= 0.01) return; g.save(); g.globalAlpha = a; g.strokeStyle = '#8a6a50'; g.lineWidth = 3 * k; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.moveTo(x1 - 10 * k, y - 8 * k); g.lineTo(x1, y); g.lineTo(x1 - 10 * k, y + 8 * k); g.stroke(); g.restore();
+  }
+
+  /* ---------- 작품 G: 고려청자 상감운학문 매병 (만드는 과정 · 40초 반복) ---------- */
+  const VASE = [[0, 0.1], [0.035, 0.085], [0.07, 0.1], [0.13, 0.3], [0.24, 0.4], [0.4, 0.38], [0.6, 0.3], [0.8, 0.22], [0.93, 0.18], [0.97, 0.19], [1, 0.2]];
+  const vr = (u) => { for (let i = 1; i < VASE.length; i++) if (u <= VASE[i][0]) { const [u0, r0] = VASE[i - 1], [u1, r1] = VASE[i]; return lerp(r0, r1, ease((u - u0) / (u1 - u0))); } return VASE[VASE.length - 1][1]; };
+  function crane(g, x, y, s, flap, dir, up, body, line) {
+    g.save(); g.translate(x, y); g.rotate(up); g.scale(dir * s, s); g.lineCap = 'round'; g.lineJoin = 'round';
+    const wy = -0.85 * Math.cos(flap);
+    g.fillStyle = body; g.beginPath(); g.moveTo(0.1, -0.02); g.quadraticCurveTo(-0.15, wy * 0.9, -0.42, wy); g.lineTo(-0.5, wy * 0.85); g.quadraticCurveTo(-0.35, wy * 0.3, -0.25, 0); g.closePath(); g.fill();
+    g.fillStyle = line; g.beginPath(); g.moveTo(-0.42, wy); g.lineTo(-0.5, wy * 0.85); g.lineTo(-0.36, wy * 0.6); g.closePath(); g.fill();
+    g.fillStyle = body; g.beginPath(); g.ellipse(0, 0, 0.34, 0.11, 0, 0, TAU); g.fill();
+    g.strokeStyle = body; g.lineWidth = 0.06; g.beginPath(); g.moveTo(0.28, -0.03); g.quadraticCurveTo(0.55, -0.12, 0.78, -0.08); g.stroke();
+    g.beginPath(); g.arc(0.8, -0.08, 0.055, 0, TAU); g.fill();
+    g.strokeStyle = line; g.lineWidth = 0.035; g.beginPath(); g.moveTo(0.84, -0.08); g.lineTo(1.02, -0.05); g.moveTo(-0.3, 0.04); g.lineTo(-0.95, 0.1); g.stroke();
+    g.restore();
+  }
+  function cloud(g, x, y, s, col) { g.save(); g.strokeStyle = col; g.lineWidth = s * 0.18; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, s * 0.5, Math.PI * 0.2, Math.PI * 1.9); g.moveTo(x + s * 0.45, y + s * 0.2); g.quadraticCurveTo(x + s, y + s * 0.4, x + s * 1.4, y + s * 0.1); g.stroke(); g.restore(); }
+  const FLOCK = Array.from({ length: 8 }, (_, k) => ({ u: 0.2 + rnd(k, 121) * 0.55, a: rnd(k, 122) * 2 - 1, sp: 0.6 + rnd(k, 123) * 0.5, ph: rnd(k, 124) * TAU, d: rnd(k, 125) * 1.5 }));
+  function celadon(g, W, H, t, m) {
+    const T = ((t % 40) + 40) % 40, k = H / 720;
+    const bg = g.createRadialGradient(W * 0.3, H * 0.5, 0, W * 0.3, H * 0.5, W * 0.6); bg.addColorStop(0, hsl(30, 20, 16)); bg.addColorStop(1, hsl(25, 25, 4));
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const cx = W * 0.3, yT = H * 0.1, hv = H * 0.8, yB = yT + hv;
+    g.fillStyle = 'rgba(0,0,0,0.5)'; g.beginPath(); g.ellipse(cx, yB, hv * 0.3, hv * 0.03, 0, 0, TAU); g.fill();
+    const sil = () => { g.beginPath(); for (let i = 0; i <= 60; i++) { const u = i / 60; g.lineTo(cx + vr(u) * hv, yT + u * hv); } for (let i = 60; i >= 0; i--) { const u = i / 60; g.lineTo(cx - vr(u) * hv, yT + u * hv); } g.closePath(); };
+    const rise = ease(clamp01(T / 5)), glaze = ease(clamp01((T - 26) / 4)), fire = pa(T, 23, 28.5, 1.2);
+    g.save(); g.beginPath(); g.rect(0, yB - rise * (hv + 10), W, rise * (hv + 10) + 10); g.clip();
+    sil(); g.save(); g.clip();
+    const clay = [28, 18, 46], cel = [168, 24, 56];
+    const col = (L) => hsl(lerp(clay[0], cel[0], glaze), lerp(clay[1], cel[1], glaze), L * lerp(clay[2], cel[2], glaze) / 50);
+    const lg = g.createLinearGradient(cx - 0.42 * hv, 0, cx + 0.42 * hv, 0); lg.addColorStop(0, col(18)); lg.addColorStop(0.36, col(62)); lg.addColorStop(0.5, col(54)); lg.addColorStop(1, col(16));
+    g.fillStyle = lg; g.fillRect(cx - hv * 0.45, yT, hv * 0.9, hv);
+    // 무늬 (돌아가는 원통 위 운학문)
+    const groove = clamp01((T - 7) / 7), fill = clamp01((T - 15) / 6), rot = t * 0.12;
+    const white = glaze > 0 ? hsl(lerp(40, 150, glaze), 15 + 5 * glaze, lerp(92, 86, glaze)) : hsl(40, 30, 92), black = hsl(lerp(20, 160, glaze), 20, lerp(12, 18, glaze)), grooveC = 'rgba(40,25,15,0.85)';
+    let idx = 0;
+    [[0.24, 0], [0.47, 0.5], [0.71, 0]].forEach(([u, off]) => {
+      const R = vr(u) * hv, y = yT + u * hv;
+      for (let j = 0; j < 6; j++, idx++) {
+        const a = ((j + off) / 6) * TAU + rot, c = Math.cos(a); if (c <= 0.05) continue;
+        const x = cx + Math.sin(a) * R, md = hv * 0.07, sx = c;
+        const shown = clamp01(groove * 18 - idx), filled = clamp01(fill * 18 - idx);
+        if (shown <= 0) continue;
+        const wC = filled > 0 ? white : grooveC, bC = filled > 0 ? black : grooveC;
+        g.save(); g.globalAlpha = shown * (0.4 + 0.6 * c); g.translate(x, y); g.scale(sx, 1);
+        g.strokeStyle = wC; g.lineWidth = md * 0.07; g.beginPath(); g.arc(0, 0, md, 0, TAU); g.stroke(); g.lineWidth = md * 0.03; g.beginPath(); g.arc(0, 0, md * 0.88, 0, TAU); g.stroke();
+        crane(g, 0, md * 0.1, md * 0.6, 1.2, 1, -0.6, wC, bC);
+        cloud(g, md * 1.35, -md * 0.6, md * 0.28, wC); cloud(g, -md * 1.4, md * 0.5, md * 0.25, wC);
+        crane(g, md * 1.5, md * 1.1, md * 0.35, 2.2, -1, 0.5, wC, bC);
+        g.restore();
+      }
+    });
+    // 어깨 띠 무늬와 굽 띠
+    if (groove > 0) { g.save(); g.globalAlpha = Math.min(groove * 2, 1); g.strokeStyle = fill > 0.9 ? white : grooveC; g.lineWidth = 2.5 * k; [0.11, 0.9].forEach((u) => { g.beginPath(); g.moveTo(cx - vr(u) * hv, yT + u * hv); g.lineTo(cx + vr(u) * hv, yT + u * hv); g.stroke(); }); g.restore(); }
+    // 유약 광택
+    if (glaze > 0) { g.save(); g.globalCompositeOperation = 'lighter'; const sh = g.createLinearGradient(cx - hv * 0.2, 0, cx - hv * 0.05, 0); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(220,255,240,' + 0.18 * glaze + ')'); sh.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sh; g.fillRect(cx - hv * 0.2, yT, hv * 0.15, hv); g.restore(); }
+    // 가마 불빛
+    if (fire > 0.01) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = hsl(25, 100, 50, 0.35 * fire * (0.8 + 0.2 * Math.sin(t * 9))); g.fillRect(cx - hv * 0.45, yT, hv * 0.9, hv); g.restore(); }
+    g.restore();
+    g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 1.5 * k; sil(); g.stroke();
+    g.fillStyle = glaze > 0.5 ? hsl(168, 22, 40) : hsl(28, 15, 30); g.beginPath(); g.ellipse(cx, yT + 2 * k, vr(0) * hv, hv * 0.012, 0, 0, TAU); g.fill();
+    g.restore();
+    if (fire > 0.01) { g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 18; i++) { const x = cx + (rnd(i, 131) - 0.5) * hv * 0.7, ph = (t * (0.8 + rnd(i, 132)) + rnd(i, 133)) % 1, y = yB + 10 * k - ph * hv * 0.35, r = (1 - ph) * 26 * k; const fg = g.createRadialGradient(x, y, 0, x, y, r); fg.addColorStop(0, hsl(40, 100, 65, 0.8 * fire)); fg.addColorStop(1, hsl(10, 100, 40, 0)); g.fillStyle = fg; g.fillRect(x - r, y - r, 2 * r, 2 * r); } g.restore(); }
+    // ⑤ 학이 날아오름
+    const fly = pa(T, 31, 40, 1);
+    if (fly > 0.01) {
+      for (const f of FLOCK) {
+        const p = clamp01((T - 31 - f.d) / 7); if (p <= 0) continue;
+        const x0 = cx + f.a * vr(f.u) * hv * 0.8, y0 = yT + f.u * hv, x = x0 + p * W * 0.25 * (0.6 + f.sp), y = y0 - p * H * 0.45 * f.sp - Math.sin(p * 5 + f.ph) * 20 * k;
+        g.save(); g.globalAlpha = fly * Math.min(1, p * 4) * 0.95; g.shadowColor = 'rgba(180,255,230,0.8)'; g.shadowBlur = 16 * k;
+        crane(g, x, y, (30 + 30 * p) * k, t * 6 + f.ph, 1, -0.35, '#f4fbf6', '#1b2a26'); g.restore();
+      }
+    }
+    plaque(g, W, H, '청자 상감운학문 매병', '고려 · 12~13세기 · 국보', [
+      [0.3, 7, '① 흙으로 빚기', '고운 흙으로 어깨가 넓고 입이 작은 병(매병)을 빚어요.'],
+      [7, 15, '② 무늬 새기기', '마르기 전에 겉면에 둥근 테두리와 학, 구름 무늬를 파내요.'],
+      [15, 23, '③ 흙으로 메우기', '파낸 자리에 흰 흙과 붉은 흙을 메워요. 붉은 흙은 구우면 검은색이 돼요.'],
+      [23, 31, '④ 유약 바르고 굽기', '유약을 입혀 가마에서 구우면 맑은 푸른빛, 비색(翡色) 청자가 돼요.'],
+      [31, 39.6, '⑤ 상감 기법', '무늬를 파내고 다른 색 흙을 박아 넣는 기법을 상감이라고 해요. 고려 도공들이 독창적으로 발전시켰어요.'],
+    ], T);
+    loopFade(g, W, H, T, 40);
+  }
+
+  /* ---------- 작품 H: 성덕대왕신종 (맥놀이와 소리의 전달 · 36초 반복) ---------- */
+  function bell(g, W, H, t, m) {
+    const T = ((t % 36) + 36) % 36, k = H / 720, tau = T % 12, hitT = 1;
+    const env = (x) => (x < hitT ? 0 : Math.exp(-(x - hitT) * 0.25) * (0.55 + 0.45 * Math.cos((TAU * (x - hitT)) / 2.6)));
+    const A = env(tau);
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, hsl(225, 35, 9)); bg.addColorStop(1, hsl(20, 30, 10));
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const cx = W * 0.3 + Math.sin(tau * 55) * A * 2 * k, yT = H * 0.24, yB = H * 0.84, hb = yB - yT, Rb = H * 0.2, ym = yT + hb * 0.55;
+    const r = (u) => Rb * (0.62 + 0.42 * Math.sin(u * Math.PI * 0.62));
+    // 소리 고리 (맥놀이: 밝고 어두운 고리가 번갈아 퍼짐)
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let j = 0; j < 40; j++) {
+      const te = hitT + j * 0.28, age = tau - te; if (age < 0) break;
+      const R = Rb * 1.05 + age * 160 * k, a = env(te) * Math.max(0, 1 - age / 4.5); if (a <= 0.02) continue;
+      g.strokeStyle = hsl(40, 100, 70, a * 0.7); g.lineWidth = 3 * k; g.beginPath(); g.ellipse(cx, ym, R, R * 0.8, 0, 0, TAU); g.stroke();
+    }
+    g.restore();
+    // 들보, 고리
+    g.fillStyle = hsl(25, 35, 22); g.fillRect(cx - Rb * 1.8, H * 0.05, Rb * 3.6, H * 0.045);
+    g.strokeStyle = hsl(35, 20, 40); g.lineWidth = 5 * k; g.beginPath(); g.moveTo(cx, H * 0.095); g.lineTo(cx, yT - H * 0.05); g.stroke();
+    // 용뉴와 음통
+    g.strokeStyle = hsl(35, 45, 35); g.lineWidth = 14 * k; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx - Rb * 0.3, yT); g.bezierCurveTo(cx - Rb * 0.35, yT - H * 0.09, cx + Rb * 0.15, yT - H * 0.09, cx + Rb * 0.05, yT); g.stroke();
+    g.fillStyle = hsl(35, 45, 32); g.fillRect(cx + Rb * 0.14, yT - H * 0.08, Rb * 0.14, H * 0.08);
+    g.fillStyle = hsl(38, 50, 45); [0.02, 0.035, 0.05].forEach((v) => g.fillRect(cx + Rb * 0.12, yT - H * v, Rb * 0.18, 3 * k));
+    // 종 몸통
+    const sil = () => { g.beginPath(); g.moveTo(cx - r(0), yT); g.quadraticCurveTo(cx, yT - hb * 0.05, cx + r(0), yT); for (let i = 0; i <= 40; i++) { const u = i / 40; g.lineTo(cx + r(u), yT + u * hb); } for (let i = 40; i >= 0; i--) { const u = i / 40; g.lineTo(cx - r(u), yT + u * hb); } g.closePath(); };
+    const lg = g.createLinearGradient(cx - Rb * 1.05, 0, cx + Rb * 1.05, 0);
+    const L = 1 + A * 0.25; lg.addColorStop(0, hsl(28, 40, 10 * L)); lg.addColorStop(0.32, hsl(38, 52, 46 * L)); lg.addColorStop(0.55, hsl(34, 45, 32 * L)); lg.addColorStop(1, hsl(28, 40, 9 * L));
+    g.fillStyle = lg; sil(); g.fill();
+    g.save(); sil(); g.clip();
+    const deco = hsl(42, 60, 62, 0.85);
+    // 상대·하대 띠
+    [[0.02, 0.08], [0.91, 0.98]].forEach(([u0, u1]) => { const y0 = yT + u0 * hb, y1 = yT + u1 * hb; g.fillStyle = hsl(36, 45, 26, 0.6); g.fillRect(cx - Rb * 1.1, y0, Rb * 2.2, y1 - y0); g.strokeStyle = deco; g.lineWidth = 1.5 * k; for (let x = cx - Rb * 1.1; x < cx + Rb * 1.1; x += 18 * k) { g.beginPath(); g.arc(x, (y0 + y1) / 2, (y1 - y0) * 0.3, 0, Math.PI * 1.5); g.stroke(); } });
+    // 유곽 (젖꼭지 9개)
+    [-1, 1].forEach((sd) => { const u = 0.1, x = cx + sd * r(0.2) * 0.62, w = Rb * 0.32, y = yT + u * hb, h = hb * 0.2; g.strokeStyle = deco; g.lineWidth = 2 * k; g.strokeRect(x - w / 2, y, w, h); g.fillStyle = hsl(40, 55, 55); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { g.beginPath(); g.arc(x - w * 0.28 + i * w * 0.28, y + h * 0.2 + j * h * 0.3, 5 * k, 0, TAU); g.fill(); } });
+    // 비천상 (무릎 꿇고 향로를 받든 하늘 사람)
+    const bx = cx - Rb * 0.42, by = yT + hb * 0.56;
+    g.strokeStyle = deco; g.lineWidth = 2.5 * k; g.lineCap = 'round';
+    g.beginPath(); g.arc(bx, by - 30 * k, 9 * k, 0, TAU); g.moveTo(bx, by - 21 * k); g.quadraticCurveTo(bx - 4 * k, by, bx + 6 * k, by + 14 * k); g.lineTo(bx - 16 * k, by + 16 * k); g.moveTo(bx, by - 12 * k); g.lineTo(bx + 18 * k, by - 18 * k); g.stroke();
+    g.beginPath(); g.arc(bx + 22 * k, by - 22 * k, 5 * k, 0, TAU); g.stroke();
+    for (let i = 0; i < 3; i++) { const ph = t * 1.5 + i; g.beginPath(); g.moveTo(bx - 6 * k, by - 14 * k); g.bezierCurveTo(bx - 40 * k, by - 40 * k + Math.sin(ph) * 8 * k, bx - 60 * k, by + Math.cos(ph) * 8 * k, bx - 85 * k + i * 8 * k, by - 30 * k + i * 16 * k); g.stroke(); }
+    // 당좌 (연꽃 무늬, 종을 치는 자리)
+    const dx = cx + Rb * 0.45, dy = yT + hb * 0.62, dr = 26 * k;
+    g.fillStyle = hsl(40, 55, 48); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; g.beginPath(); g.ellipse(dx + Math.cos(a) * dr * 0.6, dy + Math.sin(a) * dr * 0.6, dr * 0.45, dr * 0.22, a, 0, TAU); g.fill(); }
+    g.fillStyle = hsl(42, 60, 60); g.beginPath(); g.arc(dx, dy, dr * 0.35, 0, TAU); g.fill();
+    if (A > 0.02) { g.save(); g.globalCompositeOperation = 'lighter'; const hg = g.createRadialGradient(dx, dy, 0, dx, dy, dr * 3); hg.addColorStop(0, hsl(45, 100, 70, 0.6 * A)); hg.addColorStop(1, hsl(40, 100, 50, 0)); g.fillStyle = hg; g.fillRect(dx - dr * 3, dy - dr * 3, dr * 6, dr * 6); g.restore(); }
+    g.restore();
+    g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 1.5 * k; sil(); g.stroke();
+    // 당목 (종 치는 나무)
+    const back = tau < 0.75 ? ease(tau / 0.75) : tau < hitT ? 1 - ease((tau - 0.75) / (hitT - 0.75)) : Math.max(0, Math.sin((tau - hitT) * 4) * Math.exp(-(tau - hitT) * 2.5) * 0.25);
+    const lx = cx + r(0.62) + 2 * k + back * 70 * k, lw = Rb * 1.1, lh = 24 * k;
+    g.strokeStyle = hsl(35, 20, 45); g.lineWidth = 2.5 * k; g.beginPath(); g.moveTo(lx + lw * 0.2, dy); g.lineTo(lx + lw * 0.2 - back * 25 * k, H * 0.095); g.moveTo(lx + lw * 0.8, dy); g.lineTo(lx + lw * 0.8 - back * 25 * k, H * 0.095); g.stroke();
+    const wg = g.createLinearGradient(0, dy - lh / 2, 0, dy + lh / 2); wg.addColorStop(0, hsl(30, 40, 42)); wg.addColorStop(1, hsl(25, 40, 22));
+    g.fillStyle = wg; g.beginPath(); g.roundRect(lx, dy - lh / 2, lw, lh, lh / 2); g.fill();
+    g.fillStyle = hsl(30, 35, 55); g.beginPath(); g.ellipse(lx + lh * 0.25, dy, lh * 0.22, lh / 2, 0, 0, TAU); g.fill(); g.strokeStyle = hsl(28, 35, 35); g.lineWidth = 1.5 * k; g.beginPath(); g.ellipse(lx + lh * 0.25, dy, lh * 0.1, lh * 0.25, 0, 0, TAU); g.stroke();
+    // 부품 이름 (① 단계)
+    const la = pa(T, 0.5, 11.5);
+    label(g, '용뉴 (고리)', cx - Rb * 0.32, yT - H * 0.05, cx - Rb * 1.2, yT - H * 0.1, la, k);
+    label(g, '음통', cx + Rb * 0.28, yT - H * 0.05, cx + Rb * 0.9, yT - H * 0.12, la, k);
+    label(g, '비천상', bx - 20 * k, by, cx - Rb * 1.45, by + 40 * k, la, k);
+    label(g, '당좌 (치는 자리)', dx, dy + dr, cx + Rb * 0.6, yB + 40 * k, la, k);
+    // 맥놀이 그래프
+    const gx = W * 0.6, gw = W * 0.36, gyy = H * 0.8, gh = H * 0.075, ga = 0.55 + 0.45 * pa(T, 12, 24);
+    g.save(); g.globalAlpha = ga; g.strokeStyle = 'rgba(255,255,255,0.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(gx, gyy); g.lineTo(gx + gw, gyy); g.stroke();
+    g.strokeStyle = hsl(45, 100, 70); g.lineWidth = 2 * k; g.beginPath();
+    for (let i = 0; i <= 360; i++) { const px = (i / 360) * gw, tp = tau - (1 - i / 360) * 9, v = tp > hitT ? env(tp) * Math.sin(TAU * 4 * tp) : 0; i ? g.lineTo(gx + px, gyy - v * gh) : g.moveTo(gx + px, gyy - v * gh); }
+    g.stroke(); g.setLineDash([5 * k, 5 * k]); g.strokeStyle = 'rgba(255,200,120,0.6)'; g.lineWidth = 1.5 * k; g.beginPath();
+    for (let i = 0; i <= 120; i++) { const px = (i / 120) * gw, tp = tau - (1 - i / 120) * 9, v = tp > hitT ? env(tp) : 0; i ? g.lineTo(gx + px, gyy - v * gh) : g.moveTo(gx + px, gyy - v * gh); }
+    g.stroke(); g.restore();
+    caption(g, '맥놀이 그래프: 소리 크기가 커졌다 작아졌다 반복 (웅~ 웅~)', gx, gyy + gh + 8 * k, 17 * k, gw, ga, 700, '#ffe9a8', 'left');
+    plaque(g, W, H, '성덕대왕신종', '통일신라 · 771년 · 국보 · 국립경주박물관', [
+      [0.3, 12, '① 신라의 큰 종', '771년(혜공왕 7년)에 완성했어요. 높이 약 3.7m, 무게 약 19톤으로 아름다운 무늬가 가득해요.'],
+      [12, 24, '② 맥놀이', '종을 치면 "웅~ 웅~" 소리가 커졌다 작아졌다를 되풀이하며 오래 울려요. 이것을 맥놀이라고 해요.'],
+      [24, 35.6, '③ 소리는 떨림', '종이 떨리면 그 떨림이 공기를 타고 퍼져 귀에 닿아요. 종 위 음통과 종 아래 움푹한 구덩이도 소리를 돕는다고 해요.'],
+    ], T);
+    loopFade(g, W, H, T, 36);
+  }
+
+  const WORKS = { water, stars, tree, ocean, cheom, hunmin, celadon, bell };
   const panoCache = {};
   function drawWork(cv, m, t) {
     const [lay, idx] = LAYOUT[m.face] || ['flat', 0], [PW, PH, n] = PANO[lay], key = m.preset + '|' + lay;
@@ -607,6 +986,6 @@ const WBArt = (() => {
       fn(g, W, H, loop ? ((t % 12) + 12) % 12 : t, face, m);
     }
   }
-  const SHARED = ['water', 'stars', 'tree', 'ocean']; // 자체 설명 문구가 들어 있는 작품 (타이틀 문구 대신)
+  const SHARED = ['water', 'stars', 'tree', 'ocean', 'cheom', 'hunmin', 'celadon', 'bell']; // 자체 설명 문구가 들어 있는 작품 (타이틀 문구 대신)
   return { PRESETS, FACES, DEFAULT_TITLE, SHARED, draw, size };
 })();
