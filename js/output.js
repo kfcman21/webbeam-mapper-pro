@@ -17,6 +17,7 @@
       }
       case 'MEDIA': r.setMedia(m.sliceId, m.media, m.blob); break;
       case 'SYNC': r.setPlaying(m.playing); r.sync(m.times || {}); break;
+      case 'PING': link.send({ type: 'HELLO' }); reportSize(); break; // 제어 창이 나중에 열리거나 새로고침된 경우
     }
   });
   link.peer = window.opener;

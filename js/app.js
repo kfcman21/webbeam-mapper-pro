@@ -410,5 +410,6 @@
   ui.sel = state.slices[state.slices.length - 1].id;
   r.setPlaying(state.playing);
   layout(); refresh(); drawOverlay(); sendState(); restoreMedia();
+  link.send({ type: 'PING' }); // 이미 열려 있는 출력 창(새로고침 전부터 열린 창/탭)에 연결 상태·크기를 다시 묻는다
   window.addEventListener('beforeunload', () => { try { localStorage.setItem(STORE, JSON.stringify(serialize())); } catch (e) {} });
 })();
