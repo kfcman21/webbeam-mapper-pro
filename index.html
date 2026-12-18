@@ -11,7 +11,14 @@
   <h1>WebBeam <span>Mapper Pro</span></h1>
   <button id="btnHelp" title="처음이라면 여기부터">❓ 사용법</button>
   <button id="btnOpen" class="primary">출력 창 열기</button>
-  <button id="btnDemo" class="primary" title="상자(큐브) 3면 프로젝션 매핑 작품을 바로 만듭니다">🎬 작품 데모: 빛의 큐브</button>
+  <select id="demoPick" title="만들 데모 작품을 고르세요" style="width:auto">
+    <option value="cube">빛의 큐브 · 상자 3면</option>
+    <option value="water">물의 순환 · 세 폭 패널</option>
+    <option value="stars">북쪽 하늘 별자리 · 교실 모서리</option>
+    <option value="tree">사계절 나무 · 벽 한 면</option>
+    <option value="ocean">바다 속 빛 · 벽 한 면</option>
+  </select>
+  <button id="btnDemo" class="primary" title="고른 작품에 맞는 슬라이스를 바로 만듭니다">🎬 작품 데모 만들기</button>
   <span id="link" class="pill off">출력 창 미연결</span>
   <span class="sep"></span>
   <button id="btnPlay">⏸ 재생/정지 <kbd>Space</kbd></button>
@@ -93,9 +100,9 @@
       <div id="mArt" class="sub">
         <label>작품 <select id="mArtPreset"></select></label>
         <label>이 슬라이스가 맡을 면 <select id="mArtFace"></select></label>
-        <label>타이틀 문구 (줄마다 윗면 / 왼쪽 / 오른쪽)<textarea id="mArtTitle" rows="3"></textarea></label>
+        <label id="mArtTitleRow">타이틀 문구 (빛의 큐브: 줄마다 윗면 / 왼쪽 / 오른쪽, 바다 속 빛: 위쪽 제목)<textarea id="mArtTitle" rows="3"></textarea></label>
         <button id="mArtApply">작품 적용</button>
-        <div class="hint">면을 윗면·왼쪽·오른쪽으로 나눠 맡기면 물결과 빛이 면과 면 사이를 이어서 흐릅니다. 벽이나 스크린 한 장에는 "단일 화면"을 고르세요.</div>
+        <div class="hint">면을 나눠 맡기면 빛과 그림이 면과 면 사이를 이어서 흐릅니다. 빛의 큐브는 윗면·왼쪽·오른쪽, 물의 순환은 세 폭 패널 ①②③, 별자리는 모서리 두 벽 왼쪽·오른쪽을 고르세요. 벽이나 스크린 한 장에는 "단일 화면"을 고르세요.</div>
       </div>
       <button id="mPick" class="primary" style="width:100%;margin-top:8px">📁 이미지 / 동영상 파일 선택</button>
       <input id="mFileIn" type="file" accept="image/*,video/*" multiple hidden>
@@ -164,7 +171,7 @@
         <li><b>출력 창 열기</b> — 위쪽 <span class="btn">출력 창 열기</span> 를 누릅니다. 팝업이 막히면 주소창 오른쪽 아이콘에서 허용하세요. 화면 위치 권한을 허용하면 프로젝터 화면으로 자동 이동합니다.</li>
         <li><b>전체 화면</b> — 출력 창을 프로젝터 화면으로 끌어다 놓고 출력 창을 더블클릭하거나 <kbd>F</kbd>.</li>
         <li><b>연결 확인</b> — 위쪽 표시가 <span class="ok">출력 창 연결됨 (가로×세로)</span> 이면 준비 완료입니다. 출력 창이 열리면 <b>테스트 패턴</b>이 자동으로 나옵니다.</li>
-        <li><b>바로 체험</b> — <span class="btn">🎬 작품 데모: 빛의 큐브</span> 를 누르면 상자 3면용 작품이 만들어집니다. <kbd>T</kbd> 로 테스트 패턴을 끄면 작품이 재생됩니다.</li>
+        <li><b>바로 체험</b> — 위쪽 목록에서 작품을 고르고 <span class="btn">🎬 작품 데모 만들기</span> 를 누르면 그 작품에 맞는 슬라이스가 만들어집니다. <kbd>T</kbd> 로 테스트 패턴을 끄면 작품이 재생됩니다.</li>
       </ol>
       <p class="tip">💡 프로젝터가 없어도 출력 창을 일반 창으로 띄워 미리 연습할 수 있습니다. 모든 설정은 이 브라우저에 자동 저장됩니다.</p>
     </section>
@@ -193,15 +200,24 @@
         <tr><th>단색</th><td>면 전체를 한 가지 색으로. 조명처럼 쓰거나 맞춤 확인용.</td></tr>
         <tr><th>🎨 작품 (생성 아트)</th><td>움직이는 그래픽을 바로 만듭니다. 장면, 이 슬라이스가 맡을 면, 타이틀 문구를 고르세요.</td></tr>
       </table>
-      <h4>작품 데모 「빛의 큐브」 만들기</h4>
+      <h4>예시 작품 5가지 (위쪽 목록에서 고르고 <span class="btn">🎬 작품 데모 만들기</span>)</h4>
+      <table>
+        <tr><th>빛의 큐브</th><td><b>상자 1개, 3면</b>. 네온 외곽선 → 입체 착시 → 타일 웨이브 → 플라즈마 → 별빛 비 → 타이틀 (48초 반복).</td></tr>
+        <tr><th>물의 순환</th><td><b>세로 판 3장</b>(우드락·하드보드)을 나란히 세움. 증발 → 응결 → 강수 → 다시 바다로, 단계마다 이름과 설명이 나옵니다 (32초 반복). 구름이 판과 판 사이를 이어서 움직입니다.</td></tr>
+        <tr><th>북쪽 하늘 별자리</th><td><b>교실 모서리 두 벽</b>. 북두칠성·카시오페이아자리·북극성, 북극성 찾는 법, 별의 일주 운동(시계 반대 방향)을 보여 줍니다.</td></tr>
+        <tr><th>사계절 나무</th><td><b>벽·스크린 한 면</b>. 봄 꽃 → 여름 잎 → 가을 단풍·낙엽·철새 → 겨울 눈 (계절마다 12초, 48초 반복).</td></tr>
+        <tr><th>바다 속 빛</th><td><b>벽·스크린 한 면</b>. 빛 내림, 물고기 떼, 해파리, 고래, 해초. 타이틀 문구를 쓰면 위쪽에 제목으로 나옵니다.</td></tr>
+      </table>
+      <h4>설치하고 맞추기</h4>
       <ol class="steps">
-        <li>책상 위에 상자를 두고 프로젝터를 <b>상자 모서리 쪽 비스듬히 위</b>에서 비춥니다 (윗면·왼쪽·오른쪽 3면이 보이게).</li>
-        <li><span class="btn">🎬 작품 데모: 빛의 큐브</span> → 슬라이스 3개(윗면/왼쪽 면/오른쪽 면)가 생깁니다. 기존 슬라이스는 지워지지 않고 숨김 처리됩니다.</li>
-        <li>슬라이스를 하나씩 골라 모서리 점 4개를 실제 상자 모서리에 맞춥니다. 세 면이 만나는 <b>앞 꼭짓점</b>부터 맞추면 쉽습니다.</li>
-        <li>타이틀 문구는 <b>미디어 → 타이틀 문구</b>에서 줄마다 윗면/왼쪽/오른쪽 순서로 바꾼 뒤 <span class="btn">작품 적용</span> (세 슬라이스 각각).</li>
+        <li>작품을 고르고 <span class="btn">🎬 작품 데모 만들기</span> → 필요한 슬라이스가 생깁니다. 기존 슬라이스는 지워지지 않고 숨김 처리됩니다.</li>
+        <li>빛의 큐브: 프로젝터를 <b>상자 모서리 쪽 비스듬히 위</b>에서 비추고, 세 면이 만나는 <b>앞 꼭짓점</b>부터 맞춥니다.</li>
+        <li>물의 순환: 패널 ①②③ 슬라이스를 하나씩 골라 판의 네 모서리에 맞춥니다. 판 사이 간격은 그대로 두어도 됩니다.</li>
+        <li>별자리: 프로젝터를 교실 모서리 정면에 두고 <b>가운데 모서리 선</b>(두 슬라이스가 만나는 변)부터 맞춥니다.</li>
+        <li>타이틀 문구(빛의 큐브)는 <b>미디어 → 타이틀 문구</b>에서 줄마다 윗면/왼쪽/오른쪽 순서로 바꾼 뒤 <span class="btn">작품 적용</span> (세 슬라이스 각각).</li>
       </ol>
-      <p>쇼는 48초 반복: 네온 외곽선 → 빠져드는 상자(입체 착시) → 타일 웨이브 → 플라즈마 물결 → 별빛 비 → 타이틀. 세 면이 같은 좌표를 써서 빛이 면과 면 사이를 이어 흐릅니다. 벽 한 장에는 면을 <b>단일 화면</b>으로 고르세요.</p>
-      <p class="tip">💡 수업 활용: 학생이 문구를 정하고, 장면 순서를 이야기로 꾸미게 하면 빛·색·원근(입체 착시)을 함께 다룰 수 있습니다.</p>
+      <p>빛의 큐브 쇼는 48초 반복입니다. 세 면이 같은 좌표를 써서 빛이 면과 면 사이를 이어 흐릅니다. 미디어 → 🎨 작품에서 슬라이스마다 작품과 맡을 면을 따로 바꿀 수도 있습니다.</p>
+      <p class="tip">💡 수업 활용: 물의 순환·북쪽 하늘 별자리(북극성 찾기)·사계절 나무(계절 변화)는 과학 수업 도입이나 전시에 바로 쓸 수 있습니다. 학생이 문구를 정하고 장면 순서를 이야기로 꾸미게 하면 빛·색·원근(입체 착시)도 함께 다룰 수 있습니다.</p>
     </section>
 
     <section data-p="adv" hidden>
