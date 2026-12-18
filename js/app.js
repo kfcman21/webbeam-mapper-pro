@@ -303,31 +303,56 @@
   $('mArtFace').innerHTML = WBArt.FACES.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('');
   $('mArtTitle').value = WBArt.DEFAULT_TITLE;
   const artFromUI = () => ({ type: 'art', preset: $('mArtPreset').value, face: $('mArtFace').value, title: $('mArtTitle').value });
-  const artLive = () => { const s = cur(); if (s && s.media.type === 'art') applyMedia(s, artFromUI()); };
+  function artTitleRow() { const row = $('mArtTitleRow'), p = $('mArtPreset').value; if (row) row.style.display = (WBArt.SHARED || []).includes(p) && p !== 'ocean' ? 'none' : ''; }
+  const artLive = () => { artTitleRow(); const s = cur(); if (s && s.media.type === 'art') applyMedia(s, artFromUI()); };
   $('mArtPreset').onchange = artLive; $('mArtFace').onchange = artLive; $('mArtApply').onclick = () => { const s = cur(); if (s) applyMedia(s, artFromUI()); };
 
-  // 데모 작품 "빛의 큐브": 상자 하나의 보이는 3면(윗면·왼쪽·오른쪽)에 맞춘 슬라이스 3개를 만든다.
-  // 기존 슬라이스는 지우지 않고 숨김 처리만 한다 (레이어 목록의 눈 아이콘으로 다시 켤 수 있음).
-  function loadCubeDemo() {
-    state.slices.forEach((x) => (x.visible = false));
-    const W = state.output.w, H = state.output.h, sz = Math.min(H * 0.36, W * 0.24), cx = W / 2, cy = H * 0.52, c = 0.8660254;
+  // 데모 작품: 고른 작품에 맞는 슬라이스를 만든다. 기존 슬라이스는 지우지 않고 숨김 처리만 한다 (레이어 목록의 눈 아이콘으로 다시 켤 수 있음).
+  // 각 슬라이스 = [이름, 맡을 면, 모서리 4점(왼위·오위·오아래·왼아래, 출력 비율 좌표), 작품]
+  function demoSlices(kind) {
+    const W = state.output.w, H = state.output.h;
+    if (kind === 'water') { // 세 폭 패널: 3:4 세로 판 3장을 나란히
+      const ph = 0.66, pw = Math.min(0.29, (ph * H * 0.75) / W), gap = 0.03, x0 = 0.5 - (3 * pw + 2 * gap) / 2, y0 = 0.17;
+      return ['① 왼쪽', '② 가운데', '③ 오른쪽'].map((nm, i) => { const x = x0 + i * (pw + gap); return ['물의 순환 패널 ' + nm, 'p' + i, [[x, y0], [x + pw, y0], [x + pw, y0 + ph], [x, y0 + ph]], 'water']; });
+    }
+    if (kind === 'stars') { // 교실 모서리(안쪽으로 접힌 두 벽): 모서리 선이 멀어서 짧아 보임
+      return [['별자리 왼쪽 벽', 'cl', [[0.1, 0.08], [0.5, 0.16], [0.5, 0.84], [0.1, 0.92]], 'stars'], ['별자리 오른쪽 벽', 'cr', [[0.5, 0.16], [0.9, 0.08], [0.9, 0.92], [0.5, 0.84]], 'stars']];
+    }
+    if (kind === 'tree' || kind === 'ocean') {
+      const fr = [[0.08, 0.1], [0.92, 0.1], [0.92, 0.9], [0.08, 0.9]];
+      return [[kind === 'tree' ? '사계절 나무 (벽)' : '바다 속 빛 (벽)', 'flat', fr, kind]];
+    }
+    const sz = Math.min(H * 0.36, W * 0.24), cx = W / 2, cy = H * 0.52, c = 0.8660254;
     const P = (x, y) => [(cx + x * sz) / W, (cy + y * sz) / H];
     const O = P(0, 0), T = P(0, -1), UL = P(-c, -0.5), UR = P(c, -0.5), LL = P(-c, 0.5), LR = P(c, 0.5), B = P(0, 1);
+    return [['큐브 윗면', 'top', [UL, T, UR, O], 'cube'], ['큐브 왼쪽 면', 'left', [UL, O, B, LL], 'cube'], ['큐브 오른쪽 면', 'right', [O, UR, LR, B], 'cube']];
+  }
+  const DEMO_MSG = {
+    cube: '작품 "빛의 큐브"를 만들었습니다. 상자 앞 꼭짓점부터 각 면의 모서리 점을 맞추세요.',
+    water: '작품 "물의 순환"을 만들었습니다. 세로 판 3장을 나란히 세우고 패널마다 모서리 점을 맞추세요.',
+    stars: '작품 "북쪽 하늘 별자리"를 만들었습니다. 교실 모서리 두 벽에 비추고 가운데 모서리 선부터 맞추세요.',
+    tree: '작품 "사계절 나무"를 만들었습니다. 벽이나 스크린의 네 모서리에 맞추세요.',
+    ocean: '작품 "바다 속 빛"을 만들었습니다. 벽이나 스크린의 네 모서리에 맞추세요.',
+  };
+  function loadDemo(kind) {
+    state.slices.forEach((x) => (x.visible = false));
     const title = $('mArtTitle').value || WBArt.DEFAULT_TITLE, made = [];
-    [['top', '큐브 윗면', [UL, T, UR, O]], ['left', '큐브 왼쪽 면', [UL, O, B, LL]], ['right', '큐브 오른쪽 면', [O, UR, LR, B]]].forEach(([face, name, cs]) => {
+    demoSlices(kind).forEach(([name, face, cs, preset]) => {
       const s = WB.makeSlice(state.slices.length + 1);
       s.name = name; s.mode = 'corner';
       WB.cornerIdx(s).forEach((k, i) => { s.points[2 * k] = cs[i][0]; s.points[2 * k + 1] = cs[i][1]; });
       WB.applyCornerGrid(s);
-      s.media = { type: 'art', preset: 'cube', face, title };
+      s.media = { type: 'art', preset, face, title };
       state.slices.push(s); r.setMedia(s.id, s.media); made.push(s);
     });
     state.artEpoch = Date.now() / 1000; state.test = false; state.playing = true; r.setPlaying(true);
     ui.sel = made[0].id; ui.pt = 0; ui.maskEdit = false; r.state = state;
     refresh(); changed(); made.forEach(sendMedia);
-    flash('작품 "빛의 큐브"를 만들었습니다. 실제 상자에 맞추려면 각 면의 모서리 점을 드래그하세요. (기존 슬라이스는 숨김)');
+    flash((DEMO_MSG[kind] || DEMO_MSG.cube) + ' (기존 슬라이스는 숨김)');
   }
-  $('btnDemo').onclick = loadCubeDemo;
+  const demoPick = $('demoPick');
+  if (demoPick) { try { demoPick.value = localStorage.getItem('webbeam-demo') || 'cube'; } catch (e) {} demoPick.onchange = () => { try { localStorage.setItem('webbeam-demo', demoPick.value); } catch (e) {} }; }
+  $('btnDemo').onclick = () => loadDemo(demoPick ? demoPick.value : 'cube');
 
   /* 미디어 원본 보관 (IndexedDB) - 새로고침 후에도 이미지/영상 복원 */
   const idb = () => new Promise((res, rej) => { const q = indexedDB.open('webbeam', 1); q.onupgradeneeded = () => q.result.createObjectStore('media'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
@@ -371,7 +396,7 @@
     const m = s.media; $('mType').value = m.type; showMediaSub(m.type);
     $('mName').textContent = m.name ? '현재 파일: ' + m.name : m.missing ? `⚠ "${m.missing}" 파일을 다시 선택해야 합니다 (JSON 에는 영상/이미지 원본이 저장되지 않음)` : '';
     if (m.type === 'color') $('mColorIn').value = m.color || '#ffffff';
-    if (m.type === 'art') { $('mArtPreset').value = m.preset || 'cube'; $('mArtFace').value = m.face || 'flat'; $('mArtTitle').value = m.title != null ? m.title : WBArt.DEFAULT_TITLE; }
+    if (m.type === 'art') { $('mArtPreset').value = m.preset || 'cube'; $('mArtFace').value = m.face || 'flat'; $('mArtTitle').value = m.title != null ? m.title : WBArt.DEFAULT_TITLE; artTitleRow(); }
     if (m.type === 'text') { $('mTextIn').value = m.text || ''; $('mFg').value = m.color || '#ffffff'; $('mBg').value = m.bg || '#000000'; }
   }
 
