@@ -12,8 +12,8 @@ const WBModel = (() => {
     const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
     return { THREE, GLTFLoader, DRACOLoader, RoomEnvironment };
   })());
-  // 저장소 models/ 폴더의 Tripo 모델 (1.5°C 퀘스트 수업용 6개 + 역사 유물 3개)
-  const LIBRARY = [['cheomseongdae', '첨성대'], ['celadon-maebyeong', '고려청자 상감 매병'], ['seongdeok-bell', '성덕대왕신종'], ['polar-bear', '북극곰'], ['penguin', '황제펭귄'], ['iceberg', '빙산'], ['glacier-mountain', '빙하 산맥'], ['coastal-city', '해안 도시'], ['pine-tree', '소나무']];
+  // 저장소 models/ 폴더의 Tripo 모델 (1.5°C 퀘스트 수업용 6개 + 역사 유물 4개)
+  const LIBRARY = [['cheomseongdae', '첨성대'], ['celadon-maebyeong', '고려청자 상감 매병'], ['seongdeok-bell', '성덕대왕신종'], ['hunminjeongeum', '훈민정음 해례본'], ['polar-bear', '북극곰'], ['penguin', '황제펭귄'], ['iceberg', '빙산'], ['glacier-mountain', '빙하 산맥'], ['coastal-city', '해안 도시'], ['pine-tree', '소나무']];
   const FONT = '"Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 
   // 창 하나에 WebGL 렌더러는 하나만 둔다. 모델마다 따로 만들면 데모를 몇 번 바꾸는 사이 브라우저 한도(약 16개)를 넘어
@@ -50,7 +50,7 @@ const WBModel = (() => {
     const asp = !holo && +media.aspect > 0.2 && +media.aspect < 5 ? +media.aspect : 0;
     const out = document.createElement('canvas');
     if (holo) { out.width = 1080; out.height = 1080; } else if (asp) { out.height = asp < 1 ? 1000 : Math.round(1000 / asp); out.width = asp < 1 ? Math.round(1000 * asp) : 1000; } else { out.width = 1280; out.height = 720; }
-    const g = out.getContext('2d'), st = { ready: false, err: '', disposed: false };
+    const g = out.getContext('2d'), st = { ready: false, err: '', disposed: false, p: null };
     let R = null;
     (async () => {
       const L = await lib(); if (st.disposed) return;
@@ -64,7 +64,7 @@ const WBModel = (() => {
       const loader = new L.GLTFLoader(), draco = new L.DRACOLoader();
       draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/'); loader.setDRACOLoader(draco);
       const url = blob ? URL.createObjectURL(blob) : media.url;
-      const gltf = await new Promise((res, rej) => loader.load(url, res, undefined, rej));
+      const gltf = await new Promise((res, rej) => loader.load(url, res, (e) => { if (e && e.total) st.p = e.loaded / e.total; }, rej));
       if (blob) URL.revokeObjectURL(url);
       if (st.disposed) { draco.dispose(); return; }
       scenes.add(scene);
@@ -84,6 +84,7 @@ const WBModel = (() => {
     }
     return {
       canvas: out,
+      status: () => ({ ready: st.ready, err: st.err, p: st.p }),
       render(t) {
         const W = out.width, H = out.height, spin = media.spin != null ? +media.spin : 0.4;
         g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
@@ -92,7 +93,7 @@ const WBModel = (() => {
           g.fillStyle = rg; g.fillRect(0, 0, W, H);
           g.save(); g.translate(W / 2, H * 0.86); g.scale(1, 0.18); const fg = g.createRadialGradient(0, 0, 0, 0, 0, H * 0.5); fg.addColorStop(0, 'rgba(140,200,255,0.45)'); fg.addColorStop(1, 'rgba(140,200,255,0)'); g.fillStyle = fg; g.beginPath(); g.arc(0, 0, H * 0.5, 0, Math.PI * 2); g.fill(); g.restore();
         }
-        if (!st.ready) { text(st.err ? '3D 모델을 불러오지 못했어요: ' + st.err.slice(0, 60) : '3D 모델 불러오는 중…', H / 2, Math.round(H * 0.04), st.err ? '#ff9a9a' : '#cfe8ff'); return; }
+        if (!st.ready) { text(st.err ? '3D 모델을 불러오지 못했어요: ' + st.err.slice(0, 60) : '3D 모델 불러오는 중…' + (st.p != null ? ' ' + Math.round(st.p * 100) + '%' : ''), H / 2, Math.round(H * 0.04), st.err ? '#ff9a9a' : '#cfe8ff'); return; }
         const { renderer, scene, camera, pivot } = R, ang = media.view === 'front' ? 0 : t * spin;
         if (!holo) {
           pivot.rotation.y = ang; pivot.position.y = Math.sin(t * 1.1) * 0.03;

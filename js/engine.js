@@ -231,10 +231,13 @@ void main(){
       else if (media.type === 'text') src.el = textCanvas(media);
       else if (media.type === 'image' && blob) {
         const img = new Image(); src.url = URL.createObjectURL(blob);
-        src.ready = false; img.onload = () => { src.ready = true; src.dirty = true; }; img.src = src.url; src.el = img;
+        src.ready = false; img.onload = () => { src.ready = true; src.dirty = true; }; img.onerror = () => { src.err = 'image'; if (this.onMediaError) this.onMediaError(id, media, 'image'); }; img.src = src.url; src.el = img;
       } else if (media.type === 'video' && blob) {
         const v = document.createElement('video'); src.url = URL.createObjectURL(blob);
-        v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.src = src.url; src.el = v; src.video = true;
+        v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
+        v.onerror = () => { src.err = 'video'; if (this.onMediaError) this.onMediaError(id, media, 'video', v.error && v.error.code); }; // 코덱/형식 오류
+        v.onloadedmetadata = () => { if (!v.videoWidth && !src.err) { src.err = 'video'; if (this.onMediaError) this.onMediaError(id, media, 'video', 'no-video-track'); } }; // 소리만 나오고 화면이 없는 경우(HEVC 등)
+        v.src = src.url; src.el = v; src.video = true;
         if (this.playing) v.play().catch(() => {});
       } else if (media.type === 'model' && (blob || media.url) && typeof WBModel !== 'undefined') {
         src.model = WBModel.create(media, blob); src.el = src.model.canvas; // Tripo 등 GLB 3D 모델: 매 프레임 Three.js 로 그림
@@ -242,6 +245,17 @@ void main(){
         src.el = document.createElement('canvas'); src.art = true; src.media = media; // 매 프레임 생성 아트로 다시 그림
       } else src.el = patternCanvas();
       this.srcs.set(id, src);
+    }
+    // 불러오는 중인 미디어 목록 (진행 표시용): [{ id, kind, p(0~1 또는 null), err }]
+    loadingInfo() {
+      const out = [];
+      this.srcs.forEach((s, id) => {
+        if (s.err) out.push({ id, kind: s.type, p: null, err: s.err });
+        else if (s.type === 'image' && s.ready === false) out.push({ id, kind: 'image', p: null });
+        else if (s.video && s.el.readyState < 2) out.push({ id, kind: 'video', p: null });
+        else if (s.model && s.model.status) { const m = s.model.status(); if (m.err) out.push({ id, kind: 'model', p: null, err: m.err }); else if (!m.ready) out.push({ id, kind: 'model', p: m.p }); }
+      });
+      return out;
     }
     _dropSrc(id) {
       const s = this.srcs.get(id); if (!s) return;
@@ -394,17 +408,20 @@ void main(){
       ctx.setLineDash([]);
       ctx.beginPath(); ctx.arc(w / 2, h / 2, 24, 0, 7); ctx.stroke();
     }
-    if (!opt.wireframe) return;
+    const grid = opt.grid != null ? opt.grid : opt.wireframe; // 격자선과 점 번호는 따로 켜고 끈다
+    if (!grid && !opt.numbers) return;
     ctx.font = '11px sans-serif'; ctx.textBaseline = 'middle';
     for (const s of state.slices) {
       if (!s.visible) continue;
       const sel = s.id === opt.selected, surf = makeSurface(s), S = 14;
       ctx.strokeStyle = sel ? 'rgba(80,220,255,.95)' : 'rgba(120,255,160,.6)'; ctx.lineWidth = sel ? 1.5 : 1;
       const line = (f) => { ctx.beginPath(); for (let k = 0; k <= S * 4; k++) { const [x, y] = f(k / (S * 4)); k ? ctx.lineTo(x * w, y * h) : ctx.moveTo(x * w, y * h); } ctx.stroke(); };
-      for (let j = 0; j <= s.rows; j++) line((t) => surf(t, j / s.rows));
-      for (let i = 0; i <= s.cols; i++) line((t) => surf(i / s.cols, t));
+      if (grid) {
+        for (let j = 0; j <= s.rows; j++) line((t) => surf(t, j / s.rows));
+        for (let i = 0; i <= s.cols; i++) line((t) => surf(i / s.cols, t));
+      }
       const bl = s.blend; // 블렌드 구간 경계 (주황 점선)
-      if (bl && (bl.l || bl.r || bl.t || bl.b)) {
+      if (grid && bl && (bl.l || bl.r || bl.t || bl.b)) {
         ctx.save(); ctx.strokeStyle = 'rgba(255,159,28,.95)'; ctx.setLineDash([5, 4]);
         if (bl.l) line((t) => surf(bl.l, t)); if (bl.r) line((t) => surf(1 - bl.r, t));
         if (bl.t) line((t) => surf(t, bl.t)); if (bl.b) line((t) => surf(t, 1 - bl.b));

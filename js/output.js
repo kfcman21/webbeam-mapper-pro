@@ -22,7 +22,7 @@
   });
   link.peer = window.opener;
 
-  function reportSize() { link.send({ type: 'SIZE', w: window.innerWidth, h: window.innerHeight }); }
+  function reportSize() { link.send({ type: 'SIZE', w: window.innerWidth, h: window.innerHeight, fs: typeof isFs === 'function' ? isFs() : false }); }
   window.addEventListener('resize', reportSize);
   window.addEventListener('beforeunload', () => link.send({ type: 'BYE' }));
   link.send({ type: 'HELLO' }); reportSize();
@@ -38,7 +38,7 @@
       g.clearRect(0, 0, w, h); document.body.style.cursor = barShown() ? '' : 'none'; }
     else {
       document.body.style.cursor = '';
-      WB.drawGuides(g, w, h, st, { crosshair: true, wireframe: st.wireframe, numbers: true, selected: st.selected });
+      WB.drawGuides(g, w, h, st, { crosshair: true, grid: st.wireframe, numbers: st.numbers !== false, selected: st.selected });
     }
     requestAnimationFrame(loop);
   })();
@@ -85,6 +85,9 @@
     if (k === 'f') toggleFs();
     else if (k === 'w') link.send({ type: 'CMD', cmd: 'wire' });
     else if (k === 'g') link.send({ type: 'CMD', cmd: 'guides' });
+    else if (k === 'n') link.send({ type: 'CMD', cmd: 'numbers' });
+    else if (e.key === 'PageDown' || e.key === 'ArrowRight') link.send({ type: 'CMD', cmd: 'next' }); // 프레젠터 리모컨: 다음 장면
+    else if (e.key === 'PageUp' || e.key === 'ArrowLeft') link.send({ type: 'CMD', cmd: 'prev' });
     else if (k === 't') link.send({ type: 'CMD', cmd: 'test' });
     else if (k === 'm') link.send({ type: 'CMD', cmd: 'mode' });
     else if (e.key === ' ') { e.preventDefault(); link.send({ type: 'CMD', cmd: 'play' }); }
