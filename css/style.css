@@ -471,8 +471,6 @@ dialog.sheet.small p { padding: 10px 22px 18px; margin: 0; white-space: pre-line
 /* 좁은 화면 */
 @media (max-width: 1180px) {
   main { grid-template-columns: 236px 1fr 292px; }
-  .start-paths { grid-template-columns: 1fr; }
-  .path { min-height: 0; }
   header .bar { gap: 6px; padding-left: 10px; padding-right: 10px; }
   header .grp + .grp { padding-left: 6px; }
   header .bar kbd { display: none; }
@@ -480,6 +478,10 @@ dialog.sheet.small p { padding: 10px 22px 18px; margin: 0; white-space: pre-line
   .brand { margin-right: 2px; gap: 7px; }
   header button { padding: 6px 9px; }
   .savestate { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 760px) {
+  .start-paths { grid-template-columns: 1fr; }
+  .path { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
